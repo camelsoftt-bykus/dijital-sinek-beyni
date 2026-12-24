@@ -94,6 +94,12 @@ def main():
         base_pre = np.asarray(z["pre"], dtype=np.int64)
         base_post = np.asarray(z["post"], dtype=np.int64)
         base_w = np.asarray(z["w"], dtype=np.int64)
+        base_types = np.asarray(z["cell_type"]).astype(str)
+        base_sides = np.asarray(z["side"]).astype(str)
+        base_fafb = np.asarray(z["fafb_id"]).astype(str)
+        base_regions = np.asarray(z["region"]).astype(str)
+        base_super = np.asarray(z["super_class"]).astype(str)
+        base_classes = np.asarray(z["cell_class"]).astype(str)
     if len(base_pre) != len(base_post) or len(base_pre) != len(base_w):
         raise RuntimeError("Current graph edge arrays have inconsistent lengths")
     if len(base_pre) and (
@@ -123,13 +129,23 @@ def main():
         print("Metadata columns: " + str(list(meta.columns)))
         print(duplicate_rows.head(12).to_string(index=False))
         raise RuntimeError("Inspect repeated root IDs before selecting canonical metadata")
+    base_missing_mask = ~np.isin(base_ids, meta_ids)
+    if np.any(base_missing_mask):
+        missing_base_indices = np.flatnonzero(base_missing_mask)
+        print("Preserving " + format(len(missing_base_indices), ",") + " legacy neurons absent from current BANC annotations")
+        missing_rows = pd.DataFrame({column: [np.nan] * len(missing_base_indices) for column in meta.columns})
+        missing_rows[id_col] = base_ids[missing_base_indices]
+        fallback_columns = {
+            "root_888": base_ids, "cell_type": base_types, "side": base_sides,
+            "region": base_regions, "super_class": base_super, "cell_class": base_classes,
+            "fafb_match": base_fafb, "fafb_id": base_fafb,
+        }
+        for column, values in fallback_columns.items():
+            if column in missing_rows.columns:
+                missing_rows[column] = values[missing_base_indices]
+        meta = pd.concat((meta, missing_rows), ignore_index=True)
+        meta_ids = pd.to_numeric(meta[id_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
     id_to_idx = {int(root): i for i, root in enumerate(meta_ids)}
-    base_missing = [int(root) for root in base_ids if int(root) not in id_to_idx]
-    if base_missing:
-        raise RuntimeError(
-            f"{len(base_missing)} current-graph neurons are absent from BANC v888 metadata; "
-            "refusing to silently drop them"
-        )
     base_idx = np.fromiter((id_to_idx[int(root)] for root in base_ids), dtype=np.int32)
     base_mask = np.zeros(len(meta_ids), dtype=bool)
     base_mask[base_idx] = True
