@@ -156,7 +156,7 @@ def main():
             eligible = proofread_values.fillna(False).to_numpy(dtype=bool).copy()
         else:
             proofread_text = proofread_values.astype(str).str.strip().str.lower()
-            eligible = proofread_text.isin(("true", "t", "1", "1.0", "yes")).to_numpy()
+            eligible = proofread_text.isin(("true", "t", "1", "1.0", "yes")).to_numpy().copy()
     else:
         eligible = np.ones(len(meta_ids), dtype=bool)
     eligible |= base_mask
