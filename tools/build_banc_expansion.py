@@ -26,6 +26,7 @@ GCS = (
 )
 META_URL = GCS + "banc_888_meta.feather"
 EDGES_URL = GCS + "banc_888_edgelist_simple_v2.feather"
+CATALOG_URL = "https://dijital-sinek-beyni-i80an9dew-camelsoftt-bykus.vercel.app/flywire-t45-v783.json"
 OUT = Path(os.environ.get("OUTPUT_NPZ", "banc-expanded-v888.npz"))
 SUMMARY = Path("banc-expanded-v888-summary.json")
 TARGET_NEURONS = 100_000
@@ -83,10 +84,12 @@ def main():
     base_path = work / "current-subcircuit.npz"
     meta_path = work / "banc_888_meta.feather"
     edges_path = work / "banc_888_edgelist_simple_v2.feather"
+    catalog_path = work / "flywire-t45-v783.json"
 
     download(BASE_GRAPH_URL, base_path)
     download(META_URL, meta_path)
     download(EDGES_URL, edges_path)
+    download(CATALOG_URL, catalog_path)
 
     print("Reading current application graph")
     with np.load(base_path, allow_pickle=False) as z:
@@ -280,7 +283,14 @@ def main():
     best_direct = np.zeros(n_nodes, dtype=np.int64)
     np.maximum.at(best_direct, new_endpoint[direct_new], iw[direct_new])
     mandatory_bridge = direct_new & (iw == best_direct[new_endpoint])
-    keep = source_base_mask | mandatory_bridge
+    dng_pre = np.char.startswith(cell_types[ipre], "DNg02_")
+    wing_post = (
+        (regions[ipost] == "ventral_nerve_cord")
+        & (super_classes[ipost] == "motor")
+        & (cell_classes[ipost] == "wing_motor_neuron")
+    )
+    critical_dng_wing = dng_pre & wing_post
+    keep = source_base_mask | mandatory_bridge | critical_dng_wing
 
     full_keys = pre_idx.astype(np.int64) * n_nodes + post_idx.astype(np.int64)
     missing = ~np.isin(base_keys, full_keys, assume_unique=False)
@@ -327,7 +337,34 @@ def main():
     if np.any(remap[bpre] < 0) or np.any(remap[bpost] < 0):
         raise RuntimeError("An original edge endpoint was dropped")
 
+    source_types = np.isin(out_types, ("T4a", "T4b", "T4c", "T4d", "T5a", "T5b", "T5c", "T5d"))
+    source_mask = source_types & (out_fafb != "")
+    source_count = int(source_mask.sum())
+    unique_fafb_sources = int(len(set(out_fafb[source_mask].tolist())))
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    catalog_map = {str(cell["id"]): cell for cell in catalog["cells"]}
+    for idx in np.flatnonzero(source_mask):
+        record = catalog_map.get(str(out_fafb[idx]))
+        if not record or record.get("type") != out_types[idx] or record.get("side") != out_sides[idx]:
+            raise RuntimeError("T4/T5 FAFB catalog mismatch for neuron " + str(int(out_ids[idx])))
+
+    vnc_motor_mask = (out_regions == "ventral_nerve_cord") & (out_super == "motor")
+    wing_motor_mask = vnc_motor_mask & (out_classes == "wing_motor_neuron")
+    dng_mask = np.char.startswith(out_types, "DNg02_")
+    direct_edges = dng_mask[out_pre] & wing_motor_mask[out_post]
+    direct_targets = np.zeros(len(out_ids), dtype=bool)
+    direct_targets[out_post[direct_edges]] = True
+    wing_motor_direct_targets = int(direct_targets.sum())
+    vnc_motor_neurons = int(vnc_motor_mask.sum())
+
     summary = {
+        "data_version": "banc_v888",
+        "n_neurons": int(len(out_ids)),
+        "n_edges": int(len(out_pre)),
+        "source_count": source_count,
+        "unique_fafb_t45_sources": unique_fafb_sources,
+        "wing_motor_direct_targets": wing_motor_direct_targets,
+        "vnc_motor_neurons": vnc_motor_neurons,
         "dataset": "BANC v888",
         "source": "Harvard Dataverse / Lee Lab public Google Cloud Storage",
         "source_metadata": "banc_888_meta.feather",
@@ -348,7 +385,6 @@ def main():
         "selection": "existing graph + T4/T5, DNg02, descending and motor populations + highest weighted connectivity to existing graph",
         "license": "CC BY 4.0; cite the BANC project and FlyWire/Codex data sources",
     }
-
     print("Writing expanded NPZ")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
@@ -365,9 +401,18 @@ def main():
         w=out_w.astype(np.int32),
         meta=np.asarray(json.dumps(summary, separators=(",", ":"))),
     )
+    payload = OUT.read_bytes()
+    chunk_count = 8
+    chunk_size = (len(payload) + chunk_count - 1) // chunk_count
+    for part in range(chunk_count):
+        start = part * chunk_size
+        end = min(len(payload), start + chunk_size)
+        Path("banc-expanded-v888.part" + str(part)).write_bytes(payload[start:end])
+    summary["chunk_count"] = chunk_count
+    summary["npz_bytes"] = len(payload)
     SUMMARY.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
-    print(f"Artifact: {OUT} ({OUT.stat().st_size:,} bytes)")
+    print("Artifact: " + str(OUT) + " (" + format(OUT.stat().st_size, ",") + " bytes)")
 
 
 if __name__ == "__main__":
