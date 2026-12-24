@@ -115,8 +115,14 @@ def main():
     valid_meta = meta_ids != 0
     meta = meta.loc[valid_meta].copy().reset_index(drop=True)
     meta_ids = meta_ids[valid_meta]
-    if len(np.unique(meta_ids)) != len(meta_ids):
-        raise RuntimeError("BANC metadata contains duplicate root IDs")
+    duplicate_mask = pd.Series(meta_ids).duplicated(keep=False)
+    duplicate_count = int(duplicate_mask.sum())
+    if duplicate_count:
+        duplicate_rows = meta.loc[duplicate_mask.to_numpy()].copy()
+        print("Metadata has " + format(duplicate_count, ",") + " rows with repeated root IDs")
+        print("Metadata columns: " + str(list(meta.columns)))
+        print(duplicate_rows.head(12).to_string(index=False))
+        raise RuntimeError("Inspect repeated root IDs before selecting canonical metadata")
     id_to_idx = {int(root): i for i, root in enumerate(meta_ids)}
     base_missing = [int(root) for root in base_ids if int(root) not in id_to_idx]
     if base_missing:
