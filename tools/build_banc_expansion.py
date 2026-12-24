@@ -149,6 +149,13 @@ def main():
     base_idx = np.fromiter((id_to_idx[int(root)] for root in base_ids), dtype=np.int32)
     base_mask = np.zeros(len(meta_ids), dtype=bool)
     base_mask[base_idx] = True
+    proofread_col = find_column(meta, ("proofread",), required=False)
+    if proofread_col:
+        eligible = meta[proofread_col].fillna(False).astype(bool).to_numpy()
+    else:
+        eligible = np.ones(len(meta_ids), dtype=bool)
+    eligible |= base_mask
+    print("Eligible proofread-or-legacy neurons: " + format(int(eligible.sum()), ","))
 
     raw_pre = pd.to_numeric(edge_frame[pre_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
     raw_post = pd.to_numeric(edge_frame[post_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
@@ -160,6 +167,9 @@ def main():
     valid_edges = (pre_idx >= 0) & (post_idx >= 0) & (raw_w > 0)
     pre_idx, post_idx, raw_w = pre_idx[valid_edges], post_idx[valid_edges], raw_w[valid_edges]
     del valid_edges, raw_pre, raw_post
+    eligible_edges = eligible[pre_idx] & eligible[post_idx]
+    pre_idx, post_idx, raw_w = pre_idx[eligible_edges], post_idx[eligible_edges], raw_w[eligible_edges]
+    del eligible_edges
 
     # Collapse any repeated rows for a neuron pair; the exported simple edge list
     # is normally already unique, but this makes the conversion deterministic.
@@ -206,13 +216,14 @@ def main():
         | (cell_classes == "wing_motor_neuron")
     )
     selected = base_mask.copy()
+    forced &= eligible
     selected |= forced
     forced_count = int(np.count_nonzero(selected & ~base_mask))
 
-    # Directly connected neurons are ranked first; total weighted degree is a
-    # deterministic secondary signal for expanding the circuit without random sampling.
+    # Directly connected proofread neurons are ranked first; total weighted degree
+    # is a deterministic secondary signal for expanding the circuit.
     rank_order = np.lexsort((np.arange(n_nodes), -degree, -touch))
-    candidates = rank_order[~selected[rank_order]]
+    candidates = rank_order[(~selected[rank_order]) & eligible[rank_order]]
     selected_order = list(base_idx.tolist())
     selected_order.extend(np.flatnonzero(selected & ~base_mask).tolist())
 
@@ -249,22 +260,49 @@ def main():
     remap[selected_indices] = np.arange(len(selected_indices), dtype=np.int32)
 
     induced = selected[pre_idx] & selected[post_idx]
-    out_pre = remap[pre_idx[induced]]
-    out_post = remap[post_idx[induced]]
-    out_w = raw_w[induced].astype(np.int32)
+    ipre, ipost, iw = pre_idx[induced], post_idx[induced], raw_w[induced]
+    induced_keys = ipre.astype(np.int64) * n_nodes + ipost.astype(np.int64)
 
-    # Keep any legacy edge that is absent from the official v2 edge list, rather
-    # than silently deleting something already represented by the running app.
+    # Preserve every existing edge. Then retain one strongest direct bridge for
+    # each newly added neuron, followed by the strongest remaining BANC edges.
     bpre = base_idx[base_pre].astype(np.int64)
     bpost = base_idx[base_post].astype(np.int64)
     base_keys = bpre * n_nodes + bpost
+    source_base_mask = np.isin(induced_keys, base_keys, assume_unique=False)
+    touches_base = base_mask[ipre] | base_mask[ipost]
+    direct_new = base_mask[ipre] ^ base_mask[ipost]
+    new_endpoint = np.where(base_mask[ipre], ipost, ipre)
+    best_direct = np.zeros(n_nodes, dtype=np.int64)
+    np.maximum.at(best_direct, new_endpoint[direct_new], iw[direct_new])
+    mandatory_bridge = direct_new & (iw == best_direct[new_endpoint])
+    keep = source_base_mask | mandatory_bridge
+
     full_keys = pre_idx.astype(np.int64) * n_nodes + post_idx.astype(np.int64)
     missing = ~np.isin(base_keys, full_keys, assume_unique=False)
+    missing_count = int(np.count_nonzero(missing))
+    required_from_source = max(0, TARGET_EDGES - missing_count)
+    remaining = max(0, required_from_source - int(np.count_nonzero(keep)))
+    candidates_mask = ~keep
+    candidate_indices = np.flatnonzero(candidates_mask)
+    if remaining > len(candidate_indices):
+        raise RuntimeError("Not enough BANC edges to reach the requested edge target")
+    if remaining:
+        max_weight = int(iw.max()) if len(iw) else 1
+        score = touches_base.astype(np.uint64) * np.uint64(max_weight + 1) + iw.astype(np.uint64)
+        candidate_scores = score[candidate_indices]
+        chosen_local = np.argpartition(candidate_scores, len(candidate_scores) - remaining)[-remaining:]
+        chosen_indices = candidate_indices[chosen_local]
+        keep[chosen_indices] = True
+
+    chosen = np.flatnonzero(keep)
+    out_pre = remap[ipre[chosen]]
+    out_post = remap[ipost[chosen]]
+    out_w = iw[chosen].astype(np.int32)
     if np.any(missing):
         out_pre = np.concatenate((out_pre, remap[bpre[missing]]))
         out_post = np.concatenate((out_post, remap[bpost[missing]]))
         out_w = np.concatenate((out_w, base_w[missing].astype(np.int32)))
-        print(f"Preserved {int(np.count_nonzero(missing)):,} legacy-only edges")
+        print("Preserved " + format(missing_count, ",") + " legacy-only edges")
 
     order = np.lexsort((out_post, out_pre))
     out_pre, out_post, out_w = out_pre[order], out_post[order], out_w[order]
@@ -297,7 +335,9 @@ def main():
         "new_edges_net": int(len(out_pre) - len(base_pre)),
         "forced_additions": forced_count,
         "source_neurons_available": int(n_nodes),
+        "eligible_proofread_or_legacy_neurons": int(eligible.sum()),
         "source_edges_available": int(len(pre_idx)),
+        "eligible_induced_edges_before_edge_budget": int(edge_count),
         "all_original_neurons_preserved": True,
         "all_original_edges_preserved": True,
         "selection": "existing graph + T4/T5, DNg02, descending and motor populations + highest weighted connectivity to existing graph",
