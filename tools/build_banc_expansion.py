@@ -106,7 +106,7 @@ def main():
     meta = feather.read_table(meta_path).to_pandas()
     edge_frame = feather.read_table(edges_path).to_pandas()
 
-    id_col = find_column(meta, ("pt_root_id", "root_id", "rootId"))
+    id_col = find_column(meta, ("pt_root_id", "banc_888_id", "root_888", "root_id", "rootId"))
     pre_col = find_column(edge_frame, ("pre_pt_root_id", "pre_root_id", "pre"))
     post_col = find_column(edge_frame, ("post_pt_root_id", "post_root_id", "post"))
     weight_col = find_column(edge_frame, ("n", "syn_count", "count", "weight"))
@@ -171,7 +171,7 @@ def main():
     class_col = find_column(meta, ("cell_class", "class"), required=False)
     side_col = find_column(meta, ("side", "hemisphere"), required=False)
     region_col = find_column(meta, ("region", "neuropil"), required=False)
-    fafb_col = find_column(meta, ("fafb_id", "fafb_root_id"), required=False)
+    fafb_col = find_column(meta, ("fafb_id", "fafb_match", "fafb_root_id"), required=False)
 
     cell_types = strings(meta[cell_type_col] if cell_type_col else None, n_nodes)
     super_classes = strings(meta[super_col] if super_col else None, n_nodes)
