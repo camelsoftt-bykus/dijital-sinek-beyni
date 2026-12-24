@@ -1,0 +1,64 @@
+name: Build expanded BANC v888 network
+
+on:
+  push:
+    branches:
+      - perf2-rate-cache
+    paths:
+      - tools/build_banc_expansion.py
+      - .github/workflows/build-banc-expansion.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install data tools
+        run: python -m pip install --upgrade numpy pandas pyarrow
+
+      - name: Build expanded graph from BANC v888
+        run: python tools/build_banc_expansion.py
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: banc-expanded-v888
+          path: |
+            banc-expanded-v888.npz
+            banc-expanded-v888-summary.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish preview dataset asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: banc-expanded-v888-preview
+          name: BANC v888 expanded preview dataset
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          body: |
+            Automated preview build for Dijital Sinek Beyni.
+            Source: public BANC v888 v2 metadata and edge list.
+            The artifact preserves the existing application subnetwork and adds
+            verified BANC neurons and directed synaptic connections.
+            Dataset attribution: BANC project / FlyWire Codex. CC BY 4.0.
+          files: |
+            banc-expanded-v888.npz
+            banc-expanded-v888-summary.json
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
