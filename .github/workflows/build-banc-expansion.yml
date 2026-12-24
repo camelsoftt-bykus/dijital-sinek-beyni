@@ -38,6 +38,7 @@ jobs:
           path: |
             banc-expanded-v888.npz
             banc-expanded-v888-summary.json
+            banc-expanded-v888.part*
           if-no-files-found: error
           retention-days: 14
 
