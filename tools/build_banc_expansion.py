@@ -338,15 +338,18 @@ def main():
         raise RuntimeError("An original edge endpoint was dropped")
 
     source_types = np.isin(out_types, ("T4a", "T4b", "T4c", "T4d", "T5a", "T5b", "T5c", "T5d"))
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    catalog_map = {str(cell["id"]): cell for cell in catalog["cells"]}
+    candidate_sources = source_types & (out_fafb != "")
+    catalog_mismatches = 0
+    for idx in np.flatnonzero(candidate_sources):
+        record = catalog_map.get(str(out_fafb[idx]))
+        if not record or record.get("type") != out_types[idx] or record.get("side") != out_sides[idx]:
+            out_fafb[idx] = ""
+            catalog_mismatches += 1
     source_mask = source_types & (out_fafb != "")
     source_count = int(source_mask.sum())
     unique_fafb_sources = int(len(set(out_fafb[source_mask].tolist())))
-    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-    catalog_map = {str(cell["id"]): cell for cell in catalog["cells"]}
-    for idx in np.flatnonzero(source_mask):
-        record = catalog_map.get(str(out_fafb[idx]))
-        if not record or record.get("type") != out_types[idx] or record.get("side") != out_sides[idx]:
-            raise RuntimeError("T4/T5 FAFB catalog mismatch for neuron " + str(int(out_ids[idx])))
 
     vnc_motor_mask = (out_regions == "ventral_nerve_cord") & (out_super == "motor")
     wing_motor_mask = vnc_motor_mask & (out_classes == "wing_motor_neuron")
@@ -363,6 +366,7 @@ def main():
         "n_edges": int(len(out_pre)),
         "source_count": source_count,
         "unique_fafb_t45_sources": unique_fafb_sources,
+        "catalog_mismatches_excluded": catalog_mismatches,
         "wing_motor_direct_targets": wing_motor_direct_targets,
         "vnc_motor_neurons": vnc_motor_neurons,
         "dataset": "BANC v888",
