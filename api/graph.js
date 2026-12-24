@@ -1,4 +1,4 @@
-const GRAPH_ASSET = "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz";
+const GRAPH_ASSET = "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz?v=6ff5636d0c7b3d3d561f144e5edb0385e5b7c7f0";
 
 module.exports = async function handler(req, res) {
   try {
@@ -16,7 +16,7 @@ module.exports = async function handler(req, res) {
     res.setHeader("Content-Length", String(bytes.length));
     res.setHeader(
       "Cache-Control",
-      "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
+      "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
     );
     res.status(200).end(bytes);
   } catch (error) {
