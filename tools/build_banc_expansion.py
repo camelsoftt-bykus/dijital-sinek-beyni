@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Build a larger, reproducible BANC v888 subnetwork for Dijital Sinek Beyni.
+
+Keeps every neuron/edge from the current application graph, then expands around
+that graph using the official BANC v888 metadata and v2 edge list. The result
+uses the same NPZ schema consumed by the browser worker.
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pyarrow.feather as feather
+
+BASE_GRAPH_URL = (
+    "https://ykm2oawbooc8agbc.public.blob.vercel-storage.com/"
+    "flywire-subcircuit-banc-v888.npz"
+)
+GCS = (
+    "https://storage.googleapis.com/"
+    "lee-lab_brain-and-nerve-cord-fly-connectome/compiled_data/banc_888/"
+)
+META_URL = GCS + "banc_888_meta.feather"
+EDGES_URL = GCS + "banc_888_edgelist_simple_v2.feather"
+OUT = Path(os.environ.get("OUTPUT_NPZ", "banc-expanded-v888.npz"))
+SUMMARY = Path("banc-expanded-v888-summary.json")
+TARGET_NEURONS = 100_000
+TARGET_EDGES = 1_500_000
+ADD_BATCH = 2_500
+
+
+def download(url: str, path: Path) -> None:
+    if path.exists() and path.stat().st_size > 0:
+        print(f"Using cached {path} ({path.stat().st_size:,} bytes)")
+        return
+    print(f"Downloading {url}")
+    request = urllib.request.Request(url, headers={"User-Agent": "DijitalSinekBeyni/1.0"})
+    with urllib.request.urlopen(request, timeout=300) as response, path.open("wb") as out:
+        total = 0
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            out.write(chunk)
+            total += len(chunk)
+            if total and total % (32 * 1024 * 1024) < 1024 * 1024:
+                print(f"  downloaded {total:,} bytes")
+    if path.stat().st_size == 0:
+        raise RuntimeError(f"Empty download: {url}")
+
+
+def find_column(frame: pd.DataFrame, candidates: tuple[str, ...], required=True):
+    for name in candidates:
+        if name in frame.columns:
+            return name
+    if required:
+        raise RuntimeError(
+            f"Required data column not found. Tried {candidates}; "
+            f"available columns: {list(frame.columns)}"
+        )
+    return None
+
+
+def strings(series: pd.Series | None, length: int, default="") -> np.ndarray:
+    if series is None:
+        return np.full(length, default, dtype=str)
+    values = []
+    for value in series.tolist():
+        if value is None or (isinstance(value, float) and np.isnan(value)):
+            values.append(default)
+        else:
+            values.append(str(value))
+    return np.asarray(values, dtype=str)
+
+
+def main():
+    work = Path("banc-build-cache")
+    work.mkdir(exist_ok=True)
+    base_path = work / "current-subcircuit.npz"
+    meta_path = work / "banc_888_meta.feather"
+    edges_path = work / "banc_888_edgelist_simple_v2.feather"
+
+    download(BASE_GRAPH_URL, base_path)
+    download(META_URL, meta_path)
+    download(EDGES_URL, edges_path)
+
+    print("Reading current application graph")
+    with np.load(base_path, allow_pickle=False) as z:
+        base_ids = np.asarray(z["root_id"], dtype=np.uint64)
+        base_pre = np.asarray(z["pre"], dtype=np.int64)
+        base_post = np.asarray(z["post"], dtype=np.int64)
+        base_w = np.asarray(z["w"], dtype=np.int64)
+    if len(base_pre) != len(base_post) or len(base_pre) != len(base_w):
+        raise RuntimeError("Current graph edge arrays have inconsistent lengths")
+    if len(base_pre) and (
+        base_pre.min() < 0 or base_post.min() < 0
+        or base_pre.max() >= len(base_ids) or base_post.max() >= len(base_ids)
+    ):
+        raise RuntimeError("Current graph contains an out-of-range neuron index")
+
+    print("Reading official BANC v888 tables")
+    meta = feather.read_table(meta_path).to_pandas()
+    edge_frame = feather.read_table(edges_path).to_pandas()
+
+    id_col = find_column(meta, ("pt_root_id", "root_id", "rootId"))
+    pre_col = find_column(edge_frame, ("pre_pt_root_id", "pre_root_id", "pre"))
+    post_col = find_column(edge_frame, ("post_pt_root_id", "post_root_id", "post"))
+    weight_col = find_column(edge_frame, ("n", "syn_count", "count", "weight"))
+
+    meta_ids = pd.to_numeric(meta[id_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
+    valid_meta = meta_ids != 0
+    meta = meta.loc[valid_meta].copy().reset_index(drop=True)
+    meta_ids = meta_ids[valid_meta]
+    if len(np.unique(meta_ids)) != len(meta_ids):
+        raise RuntimeError("BANC metadata contains duplicate root IDs")
+    id_to_idx = {int(root): i for i, root in enumerate(meta_ids)}
+    base_missing = [int(root) for root in base_ids if int(root) not in id_to_idx]
+    if base_missing:
+        raise RuntimeError(
+            f"{len(base_missing)} current-graph neurons are absent from BANC v888 metadata; "
+            "refusing to silently drop them"
+        )
+    base_idx = np.fromiter((id_to_idx[int(root)] for root in base_ids), dtype=np.int32)
+    base_mask = np.zeros(len(meta_ids), dtype=bool)
+    base_mask[base_idx] = True
+
+    raw_pre = pd.to_numeric(edge_frame[pre_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
+    raw_post = pd.to_numeric(edge_frame[post_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
+    raw_w = pd.to_numeric(edge_frame[weight_col], errors="coerce").fillna(0).to_numpy(dtype=np.int64)
+    del edge_frame
+
+    pre_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_pre), dtype=np.int32, count=len(raw_pre))
+    post_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_post), dtype=np.int32, count=len(raw_post))
+    valid_edges = (pre_idx >= 0) & (post_idx >= 0) & (raw_w > 0)
+    pre_idx, post_idx, raw_w = pre_idx[valid_edges], post_idx[valid_edges], raw_w[valid_edges]
+    del valid_edges, raw_pre, raw_post
+
+    # Collapse any repeated rows for a neuron pair; the exported simple edge list
+    # is normally already unique, but this makes the conversion deterministic.
+    pair_key = pre_idx.astype(np.int64) * len(meta_ids) + post_idx.astype(np.int64)
+    unique_key, inverse = np.unique(pair_key, return_inverse=True)
+    if len(unique_key) != len(pair_key):
+        print(f"Aggregating {len(pair_key) - len(unique_key):,} repeated pair rows")
+        raw_w = np.bincount(inverse, weights=raw_w, minlength=len(unique_key)).astype(np.int64)
+        pre_idx = (unique_key // len(meta_ids)).astype(np.int32)
+        post_idx = (unique_key % len(meta_ids)).astype(np.int32)
+    del pair_key, unique_key, inverse
+
+    n_nodes = len(meta_ids)
+    touch = np.zeros(n_nodes, dtype=np.float64)
+    degree = np.zeros(n_nodes, dtype=np.float64)
+    np.add.at(degree, pre_idx, raw_w)
+    np.add.at(degree, post_idx, raw_w)
+    from_base = base_mask[pre_idx] & ~base_mask[post_idx]
+    to_base = base_mask[post_idx] & ~base_mask[pre_idx]
+    np.add.at(touch, post_idx[from_base], raw_w[from_base])
+    np.add.at(touch, pre_idx[to_base], raw_w[to_base])
+
+    cell_type_col = find_column(meta, ("cell_type", "type"), required=False)
+    super_col = find_column(meta, ("super_class", "superclass"), required=False)
+    class_col = find_column(meta, ("cell_class", "class"), required=False)
+    side_col = find_column(meta, ("side", "hemisphere"), required=False)
+    region_col = find_column(meta, ("region", "neuropil"), required=False)
+    fafb_col = find_column(meta, ("fafb_id", "fafb_root_id"), required=False)
+
+    cell_types = strings(meta[cell_type_col] if cell_type_col else None, n_nodes)
+    super_classes = strings(meta[super_col] if super_col else None, n_nodes)
+    cell_classes = strings(meta[class_col] if class_col else None, n_nodes)
+    sides = strings(meta[side_col] if side_col else None, n_nodes)
+    regions = strings(meta[region_col] if region_col else None, n_nodes)
+    fafb_ids = strings(meta[fafb_col] if fafb_col else None, n_nodes)
+
+    # Preserve the existing network and deliberately retain key visual, descending,
+    # and motor populations before filling the rest by connectivity to the current graph.
+    forced = (
+        np.char.match(cell_types, r"^T[45][a-d]$")
+        | np.char.startswith(cell_types, "DNg02_")
+        | np.char.equal(super_classes, "descending")
+        | np.char.equal(super_classes, "motor")
+        | np.char.equal(cell_classes, "wing_motor_neuron")
+    )
+    selected = base_mask.copy()
+    selected |= forced
+    forced_count = int(np.count_nonzero(selected & ~base_mask))
+
+    # Directly connected neurons are ranked first; total weighted degree is a
+    # deterministic secondary signal for expanding the circuit without random sampling.
+    rank_order = np.lexsort((np.arange(n_nodes), -degree, -touch))
+    candidates = rank_order[~selected[rank_order]]
+    selected_order = list(base_idx.tolist())
+    selected_order.extend(np.flatnonzero(selected & ~base_mask).tolist())
+
+    def induced_count() -> int:
+        return int(np.count_nonzero(selected[pre_idx] & selected[post_idx]))
+
+    while len(selected_order) < TARGET_NEURONS:
+        take = min(TARGET_NEURONS - len(selected_order), len(candidates))
+        if take <= 0:
+            break
+        chunk = candidates[:take]
+        candidates = candidates[take:]
+        selected[chunk] = True
+        selected_order.extend(chunk.tolist())
+
+    edge_count = induced_count()
+    while edge_count < TARGET_EDGES and len(candidates):
+        take = min(ADD_BATCH, len(candidates))
+        chunk = candidates[:take]
+        candidates = candidates[take:]
+        selected[chunk] = True
+        selected_order.extend(chunk.tolist())
+        edge_count = induced_count()
+        print(f"Expanded to {len(selected_order):,} neurons / {edge_count:,} edges")
+
+    if len(selected_order) < TARGET_NEURONS or edge_count < TARGET_EDGES:
+        raise RuntimeError(
+            f"Could not meet minimum targets: {len(selected_order):,} neurons, "
+            f"{edge_count:,} edges"
+        )
+
+    selected_indices = np.asarray(selected_order, dtype=np.int32)
+    remap = np.full(n_nodes, -1, dtype=np.int32)
+    remap[selected_indices] = np.arange(len(selected_indices), dtype=np.int32)
+
+    induced = selected[pre_idx] & selected[post_idx]
+    out_pre = remap[pre_idx[induced]]
+    out_post = remap[post_idx[induced]]
+    out_w = raw_w[induced].astype(np.int32)
+
+    # Keep any legacy edge that is absent from the official v2 edge list, rather
+    # than silently deleting something already represented by the running app.
+    bpre = base_idx[base_pre].astype(np.int64)
+    bpost = base_idx[base_post].astype(np.int64)
+    base_keys = bpre * n_nodes + bpost
+    full_keys = pre_idx.astype(np.int64) * n_nodes + post_idx.astype(np.int64)
+    missing = ~np.isin(base_keys, full_keys, assume_unique=False)
+    if np.any(missing):
+        out_pre = np.concatenate((out_pre, remap[bpre[missing]]))
+        out_post = np.concatenate((out_post, remap[bpost[missing]]))
+        out_w = np.concatenate((out_w, base_w[missing].astype(np.int32)))
+        print(f"Preserved {int(np.count_nonzero(missing)):,} legacy-only edges")
+
+    order = np.lexsort((out_post, out_pre))
+    out_pre, out_post, out_w = out_pre[order], out_post[order], out_w[order]
+
+    selected_meta = meta.iloc[selected_indices]
+    out_types = cell_types[selected_indices]
+    out_sides = sides[selected_indices]
+    out_fafb = fafb_ids[selected_indices]
+    out_regions = regions[selected_indices]
+    out_super = super_classes[selected_indices]
+    out_classes = cell_classes[selected_indices]
+    out_ids = meta_ids[selected_indices]
+
+    # Verify that every original neuron and every original edge remains represented.
+    if not np.array_equal(out_ids[:len(base_ids)], base_ids):
+        raise RuntimeError("Original neuron ordering was not preserved")
+    if np.any(remap[bpre] < 0) or np.any(remap[bpost] < 0):
+        raise RuntimeError("An original edge endpoint was dropped")
+
+    summary = {
+        "dataset": "BANC v888",
+        "source": "Harvard Dataverse / Lee Lab public Google Cloud Storage",
+        "source_metadata": "banc_888_meta.feather",
+        "source_edges": "banc_888_edgelist_simple_v2.feather",
+        "base_neurons": int(len(base_ids)),
+        "base_edges": int(len(base_pre)),
+        "expanded_neurons": int(len(out_ids)),
+        "expanded_edges": int(len(out_pre)),
+        "new_neurons": int(len(out_ids) - len(base_ids)),
+        "new_edges_net": int(len(out_pre) - len(base_pre)),
+        "forced_additions": forced_count,
+        "source_neurons_available": int(n_nodes),
+        "source_edges_available": int(len(pre_idx)),
+        "all_original_neurons_preserved": True,
+        "all_original_edges_preserved": True,
+        "selection": "existing graph + T4/T5, DNg02, descending and motor populations + highest weighted connectivity to existing graph",
+        "license": "CC BY 4.0; cite the BANC project and FlyWire/Codex data sources",
+    }
+
+    print("Writing expanded NPZ")
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        OUT,
+        root_id=out_ids.astype(np.uint64),
+        cell_type=out_types,
+        side=out_sides,
+        fafb_id=out_fafb,
+        region=out_regions,
+        super_class=out_super,
+        cell_class=out_classes,
+        pre=out_pre.astype(np.int32),
+        post=out_post.astype(np.int32),
+        w=out_w.astype(np.int32),
+        meta=np.asarray(json.dumps(summary, separators=(",", ":"))),
+    )
+    SUMMARY.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps(summary, indent=2))
+    print(f"Artifact: {OUT} ({OUT.stat().st_size:,} bytes)")
+
+
+if __name__ == "__main__":
+    main()
