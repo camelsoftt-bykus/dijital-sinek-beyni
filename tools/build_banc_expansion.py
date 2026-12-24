@@ -151,7 +151,7 @@ def main():
     base_mask[base_idx] = True
     proofread_col = find_column(meta, ("proofread",), required=False)
     if proofread_col:
-        eligible = meta[proofread_col].fillna(False).astype(bool).to_numpy()
+        eligible = meta[proofread_col].fillna(False).astype(bool).to_numpy().copy()
     else:
         eligible = np.ones(len(meta_ids), dtype=bool)
     eligible |= base_mask
