@@ -177,11 +177,11 @@ def main():
     # Preserve the existing network and deliberately retain key visual, descending,
     # and motor populations before filling the rest by connectivity to the current graph.
     forced = (
-        np.char.match(cell_types, r"^T[45][a-d]$")
+        pd.Series(cell_types).str.match(r"^T[45][a-d]$").to_numpy()
         | np.char.startswith(cell_types, "DNg02_")
-        | np.char.equal(super_classes, "descending")
-        | np.char.equal(super_classes, "motor")
-        | np.char.equal(cell_classes, "wing_motor_neuron")
+        | (super_classes == "descending")
+        | (super_classes == "motor")
+        | (cell_classes == "wing_motor_neuron")
     )
     selected = base_mask.copy()
     selected |= forced
