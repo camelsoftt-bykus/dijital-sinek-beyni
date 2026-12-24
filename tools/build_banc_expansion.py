@@ -77,6 +77,44 @@ def strings(series: pd.Series | None, length: int, default="") -> np.ndarray:
             values.append(str(value))
     return np.asarray(values, dtype=str)
 
+def soma_coordinates(meta: pd.DataFrame, length: int) -> np.ndarray:
+    """Return BANC soma anchors in nanometres, preserving missing values as NaN."""
+    column = find_column(meta, ("root_position_nm", "root_position", "position"), required=False)
+    result = np.full((length, 3), np.nan, dtype=np.float32)
+    if column is None:
+        print("No soma coordinate column found; exporting NaN coordinates")
+        return result
+    voxel_space = column != "root_position_nm"
+    for i, value in enumerate(meta[column].tolist()):
+        if value is None:
+            continue
+        if isinstance(value, (float, np.floating)) and np.isnan(value):
+            continue
+        if isinstance(value, dict):
+            parts = [value.get(k) for k in ("x", "y", "z")]
+        elif isinstance(value, str):
+            import re
+            parts = re.findall(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", value)
+        else:
+            try:
+                parts = np.asarray(value).reshape(-1).tolist()
+            except Exception:
+                continue
+        if len(parts) < 3:
+            continue
+        try:
+            xyz = np.asarray(parts[:3], dtype=np.float64)
+        except (TypeError, ValueError):
+            continue
+        if not np.all(np.isfinite(xyz)):
+            continue
+        if voxel_space:
+            xyz *= np.asarray((4.0, 4.0, 45.0))
+        result[i] = xyz.astype(np.float32)
+    valid = int(np.isfinite(result[:, 0]).sum())
+    print(f"Soma coordinates: {valid:,}/{length:,} ({column}; {'voxel→nm' if voxel_space else 'nm'})")
+    return result
+
 
 def main():
     work = Path("banc-build-cache")
@@ -330,6 +368,7 @@ def main():
     out_super = super_classes[selected_indices]
     out_classes = cell_classes[selected_indices]
     out_ids = meta_ids[selected_indices]
+    out_soma_xyz = soma_coordinates(selected_meta, len(selected_indices))
 
     # Verify that every original neuron and every original edge remains represented.
     if not np.array_equal(out_ids[:len(base_ids)], base_ids):
@@ -400,6 +439,7 @@ def main():
         region=out_regions,
         super_class=out_super,
         cell_class=out_classes,
+        soma_xyz=out_soma_xyz,
         pre=out_pre.astype(np.int32),
         post=out_post.astype(np.int32),
         w=out_w.astype(np.int32),
