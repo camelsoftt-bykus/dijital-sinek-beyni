@@ -30,7 +30,7 @@ jobs:
           name: banc-expanded-v888
           path: previous-candidate
           repository: ${{ github.repository }}
-          run-id: 51753858584
+          run-id: 51763084351
           github-token: ${{ github.token }}
 
       - name: Set up Python
@@ -46,10 +46,10 @@ jobs:
 
       - name: Build expanded graph from BANC v888
         env:
-          TARGET_NEURONS: "140000"
-          TARGET_EDGES: "2500000"
+          TARGET_NEURONS: "160000"
+          TARGET_EDGES: "3000000"
           BASE_GRAPH_PATH: "previous-candidate/banc-expanded-v888.npz"
-          BASE_GRAPH_SOURCE_LABEL: "validated 120k/2m candidate from workflow run 51753858584"
+          BASE_GRAPH_SOURCE_LABEL: "validated 140k/2.5m candidate from workflow run 51763084351"
         run: python tools/build_banc_expansion.py
 
       - name: Validate candidate against immutable baseline
@@ -75,4 +75,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload banc-expanded-v888-preview banc-expanded-v888.npz banc-expanded-v888-summary.json --clobber
+          gh release upload banc-expanded-v888-160k-preview banc-expanded-v888.npz banc-expanded-v888-summary.json --clobber
