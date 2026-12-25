@@ -5,12 +5,14 @@ on:
   push:
     branches:
       - perf2-rate-cache
+      - expansion-140k-stage
     paths:
       - '.github/workflows/build-banc-expansion.yml'
       - 'tools/build_banc_expansion.py'
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-network:
@@ -19,6 +21,15 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
+
+      - name: Download validated 120k baseline artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: banc-expanded-v888
+          path: previous-candidate
+          repository: ${{ github.repository }}
+          run-id: 51753858584
+          github-token: ${{ github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,6 +43,11 @@ jobs:
         run: python -m unittest discover -s tools -p "test_*.py"
 
       - name: Build expanded graph from BANC v888
+        env:
+          TARGET_NEURONS: "140000"
+          TARGET_EDGES: "2500000"
+          BASE_GRAPH_PATH: "previous-candidate/banc-expanded-v888.npz"
+          BASE_GRAPH_SOURCE_LABEL: "validated 120k/2m candidate from workflow run 51753858584"
         run: python tools/build_banc_expansion.py
 
       - name: Validate candidate against immutable baseline
