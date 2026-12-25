@@ -1,4 +1,4 @@
-const GRAPH_ASSET = "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz?v=6ff5636d0c7b3d3d561f144e5edb0385e5b7c7f0";
+const GRAPH_ASSET = "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz?v=d21cdd69ac848973578349d18bc04d6013f46db3d3b50d42b3970ab79d1bf2cb";
 
 module.exports = async function handler(req, res) {
   try {
