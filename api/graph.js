@@ -1,7 +1,7 @@
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
-const GRAPH_ASSET = "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz?v=d21cdd69ac848973578349d18bc04d6013f46db3d3b50d42b3970ab79d1bf2cb";
+const GRAPH_ASSET = "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz?v=b8f8b01d945cf8e6b9012b77f249e91fbc46176eb7a64cc17c3a7946ba229b5d";
 
 module.exports = async function handler(req, res) {
   try {
