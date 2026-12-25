@@ -7,6 +7,7 @@ uses the same NPZ schema consumed by the browser worker.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import urllib.request
@@ -29,8 +30,10 @@ EDGES_URL = GCS + "banc_888_edgelist_simple_v2.feather"
 CATALOG_URL = "https://dijital-sinek-beyni-i80an9dew-camelsoftt-bykus.vercel.app/flywire-t45-v783.json"
 OUT = Path(os.environ.get("OUTPUT_NPZ", "banc-expanded-v888.npz"))
 SUMMARY = Path("banc-expanded-v888-summary.json")
-TARGET_NEURONS = 100_000
-TARGET_EDGES = 1_500_000
+# Conservative next-stage floors: +20% neurons and +33% directed edges.
+# They are targets, not claims that every candidate will pass source/QA checks.
+TARGET_NEURONS = int(os.environ.get("TARGET_NEURONS", "120000"))
+TARGET_EDGES = int(os.environ.get("TARGET_EDGES", "2000000"))
 ADD_BATCH = 2_500
 
 
@@ -150,8 +153,24 @@ def main():
         raise RuntimeError("Current graph contains an out-of-range neuron index")
 
     print("Reading official BANC v888 tables")
-    meta = feather.read_table(meta_path).to_pandas()
-    edge_frame = feather.read_table(edges_path).to_pandas()
+    meta_table = feather.read_table(meta_path)
+    edge_table = feather.read_table(edges_path)
+    meta_schema = {field.name: str(field.type) for field in meta_table.schema}
+    edge_schema = {field.name: str(field.type) for field in edge_table.schema}
+    meta = meta_table.to_pandas()
+    edge_frame = edge_table.to_pandas()
+    source_audit = {
+        "metadata_url": META_URL,
+        "edge_list_url": EDGES_URL,
+        "metadata_bytes": int(meta_path.stat().st_size),
+        "edge_list_bytes": int(edges_path.stat().st_size),
+        "metadata_sha256": hashlib.sha256(meta_path.read_bytes()).hexdigest(),
+        "edge_list_sha256": hashlib.sha256(edges_path.read_bytes()).hexdigest(),
+        "metadata_rows": int(len(meta)),
+        "edge_rows": int(len(edge_frame)),
+        "metadata_columns": meta_schema,
+        "edge_columns": edge_schema,
+    }
 
     id_col = find_column(meta, ("banc_888_id", "root_888", "pt_root_id", "root_id", "rootId"))
     pre_col = find_column(edge_frame, ("pre", "pre_pt_root_id", "pre_root_id"))
@@ -422,6 +441,9 @@ def main():
 
     summary = {
         "data_version": "banc_v888",
+        "target_neurons": int(TARGET_NEURONS),
+        "target_directed_connections": int(TARGET_EDGES),
+        "source_audit": source_audit,
         "n_neurons": int(len(out_ids)),
         "n_edges": int(len(out_pre)),
         "source_count": source_count,
