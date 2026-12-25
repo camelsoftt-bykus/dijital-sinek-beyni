@@ -65,8 +65,8 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
         raise RuntimeError(f"{label}: empty edges or negative endpoint index")
     if int(pre.max()) >= n or int(post.max()) >= n:
         raise RuntimeError(f"{label}: edge endpoint outside neuron array")
-    if np.any(weights <= 0) or np.any(weights > np.iinfo(np.int32).max):
-        raise RuntimeError(f"{label}: connection weights must be positive int32 values")
+    if np.any(weights < np.iinfo(np.int32).min) or np.any(weights > np.iinfo(np.int32).max):
+        raise RuntimeError(f"{label}: signed connection weights must fit int32")
 
     # A directed pair must occur once; reverse-direction edges remain distinct.
     keys = pre.astype(np.int64) * np.int64(n) + post.astype(np.int64)
@@ -96,7 +96,7 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
         "unique_neuron_ids": True,
         "unique_directed_pairs": True,
         "valid_edge_endpoints": True,
-        "positive_integer_weights": True,
+        "integer_weights_in_int32_range": True,
     }
 
 
