@@ -153,12 +153,13 @@ def strings(series: pd.Series | None, length: int, default="") -> np.ndarray:
 
 def soma_coordinates(meta: pd.DataFrame, length: int) -> np.ndarray:
     """Return BANC soma anchors in nanometres, preserving missing values as NaN."""
-    column = find_column(meta, ("root_position_nm", "root_position", "position"), required=False)
+    # Only use coordinates whose units are explicit in the source column name.
+    column = find_column(meta, ("root_position_nm",), required=False)
     result = np.full((length, 3), np.nan, dtype=np.float32)
     if column is None:
         print("No soma coordinate column found; exporting NaN coordinates")
         return result
-    voxel_space = column != "root_position_nm"
+    voxel_space = False
     for i, value in enumerate(meta[column].tolist()):
         try:
             is_missing = bool(pd.isna(value))
@@ -254,12 +255,13 @@ def main():
 
     id_col = find_column(meta, ("banc_888_id", "root_888"))
     source_audit["metadata_id_column"] = id_col
-    source_audit["metadata_null_or_zero_id_rows"] = int(meta[id_col].isna().sum())
+    source_audit["metadata_null_id_rows"] = int(meta[id_col].isna().sum())
     pre_col = find_column(edge_frame, ("pre", "pre_pt_root_id", "pre_root_id"))
     post_col = find_column(edge_frame, ("post", "post_pt_root_id", "post_root_id"))
     weight_col = find_column(edge_frame, ("count", "n", "syn_count", "weight"))
 
     meta_ids = exact_uint64(meta[id_col], f"metadata {id_col}", allow_null=True)
+    source_audit["metadata_zero_id_rows"] = int(np.count_nonzero(meta_ids == 0))
     valid_meta = meta_ids != 0
     meta = meta.loc[valid_meta].copy().reset_index(drop=True)
     meta_ids = meta_ids[valid_meta]
