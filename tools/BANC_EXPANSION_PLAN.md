@@ -1,6 +1,6 @@
 # BANC expansion: safe preparation plan
 
-This document records the staged expansion pipeline. The 140k/2.5m BANC v888 candidate passed QA and is currently referenced by the production graph loader. The next 160k/3m candidate is built and published under a separate preview release; it must not replace the production asset until preview validation.
+This document records the staged expansion pipeline. The 140k/2.5m BANC v888 candidate passed QA and is currently referenced by the production graph loader. The next 165k/3.2m candidate is being built from the validated 140k graph and will be published under a separate preview release; it must not replace the production asset until preview validation.
 
 ## Source of truth and version policy
 
@@ -35,7 +35,7 @@ This document records the staged expansion pipeline. The 140k/2.5m BANC v888 can
 - Report null IDs, duplicate IDs, duplicate ordered pairs, proofread status
   counts, coordinate coverage, and per-region counts.
 - Require a parseable proofread field. For strict tiers, include only proofread
-  neurons. For the explicitly mixed 160k preview tier, preserve the proofread
+  neurons. For the explicitly mixed 165k preview tier, preserve the proofread
   flag and admit unproofread neurons only through verified source edges to the
   baseline; never silently relabel them as proofread.
 - Use root_position_nm only when its unit is explicit. If only voxel or
