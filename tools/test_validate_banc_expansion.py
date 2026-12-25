@@ -1,0 +1,63 @@
+"""Unit tests for the non-mutating BANC expansion validator."""
+import unittest
+import numpy as np
+
+from validate_banc_expansion import validate_structure, verify_base_preserved
+
+
+def graph(ids, pre, post, weights):
+    n = len(ids)
+    return {
+        "root_id": np.asarray(ids, dtype=np.uint64),
+        "pre": np.asarray(pre, dtype=np.int32),
+        "post": np.asarray(post, dtype=np.int32),
+        "w": np.asarray(weights, dtype=np.int32),
+        "cell_type": np.asarray(["T4a"] * n),
+        "side": np.asarray(["L"] * n),
+        "fafb_id": np.asarray([""] * n),
+        "region": np.asarray(["central_brain"] * n),
+        "super_class": np.asarray(["sensory"] * n),
+        "cell_class": np.asarray(["visual"] * n),
+        "soma_xyz": np.zeros((n, 3), dtype=np.float32),
+    }
+
+
+class ValidatorTests(unittest.TestCase):
+    def setUp(self):
+        self.base = graph([101, 202, 303], [0, 1], [1, 2], [4, 7])
+        self.good = graph([101, 202, 303, 404], [0, 1, 2], [1, 2, 3], [4, 7, 2])
+
+    def test_valid_graph_and_exact_preservation(self):
+        stats = validate_structure(self.good, "test")
+        self.assertEqual(stats["neurons"], 4)
+        result = verify_base_preserved(self.base, self.good)
+        self.assertTrue(result["all_base_connection_weights_preserved_exactly"])
+
+    def test_changed_original_weight_is_rejected(self):
+        bad = graph([101, 202, 303, 404], [0, 1, 2], [1, 2, 3], [99, 7, 2])
+        with self.assertRaisesRegex(RuntimeError, "changed weights"):
+            verify_base_preserved(self.base, bad)
+
+    def test_dropped_original_edge_is_rejected(self):
+        bad = graph([101, 202, 303, 404], [0, 2], [1, 3], [4, 2])
+        with self.assertRaisesRegex(RuntimeError, "dropped"):
+            verify_base_preserved(self.base, bad)
+
+    def test_duplicate_neuron_id_is_rejected(self):
+        bad = graph([101, 202, 202, 404], [0], [1], [1])
+        with self.assertRaisesRegex(RuntimeError, "duplicate neuron IDs"):
+            validate_structure(bad, "test")
+
+    def test_duplicate_directed_pair_is_rejected(self):
+        bad = graph([101, 202, 303], [0, 0], [1, 1], [2, 3])
+        with self.assertRaisesRegex(RuntimeError, "duplicate directed"):
+            validate_structure(bad, "test")
+
+    def test_invalid_endpoint_is_rejected(self):
+        bad = graph([101, 202, 303], [0], [3], [1])
+        with self.assertRaisesRegex(RuntimeError, "outside neuron array"):
+            validate_structure(bad, "test")
+
+
+if __name__ == "__main__":
+    unittest.main()
