@@ -331,16 +331,8 @@ def main():
             raise RuntimeError("Baseline IDs, edge indices, and weights must already be integer arrays")
         if np.any(raw_base_ids <= 0):
             raise RuntimeError("Baseline graph contains zero or negative neuron IDs")
-        if np.any(raw_base_w <= 0) or np.any(raw_base_w > np.iinfo(np.int32).max):
-            print(
-                "Baseline weight diagnostics:",
-                "dtype=", raw_base_w.dtype,
-                "min=", np.min(raw_base_w),
-                "max=", np.max(raw_base_w),
-                "above_int32=", int(np.count_nonzero(raw_base_w > np.iinfo(np.int32).max)),
-                "nonpositive=", int(np.count_nonzero(raw_base_w <= 0)),
-            )
-            raise RuntimeError("Baseline weights are outside the positive int32 output range; see diagnostics above")
+        if np.any(raw_base_w < np.iinfo(np.int32).min) or np.any(raw_base_w > np.iinfo(np.int32).max):
+            raise RuntimeError("Baseline signed weights are outside the int32 output range")
         if np.any(raw_base_pre < 0) or np.any(raw_base_post < 0):
             raise RuntimeError("Baseline graph contains negative edge indices")
         if np.any(raw_base_pre >= len(raw_base_ids)) or np.any(raw_base_post >= len(raw_base_ids)):
@@ -371,8 +363,8 @@ def main():
         raise RuntimeError("Current graph edge arrays have inconsistent lengths")
     if len(np.unique(base_ids)) != len(base_ids) or np.any(base_ids == 0):
         raise RuntimeError("Current graph has duplicate or zero neuron IDs")
-    if np.any(base_w <= 0) or np.any(base_w > np.iinfo(np.int32).max):
-        raise RuntimeError("Current graph weights are outside the positive int32 output range")
+    if np.any(base_w < np.iinfo(np.int32).min) or np.any(base_w > np.iinfo(np.int32).max):
+        raise RuntimeError("Current graph signed weights are outside the int32 output range")
     if len(np.unique(base_pre * max(1, len(base_ids)) + base_post)) != len(base_pre):
         raise RuntimeError("Current graph contains duplicate directed neuron pairs")
     if len(base_pre) and (
