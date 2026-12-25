@@ -2,6 +2,10 @@
 import unittest
 import numpy as np
 
+import json
+import tempfile
+from pathlib import Path
+
 from validate_banc_expansion import (validate_structure, verify_base_preserved,
                                      verify_new_neurons_reach_base)
 
@@ -33,6 +37,39 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual(stats["neurons"], 4)
         result = verify_base_preserved(self.base, self.good)
         self.assertTrue(result["all_base_connection_weights_preserved_exactly"])
+
+    def test_summary_must_match_base_and_candidate_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "summary.json"
+            path.write_text(json.dumps({
+                "n_neurons": 4, "n_edges": 3,
+                "base_neurons": 2, "base_edges": 1,
+                "target_neurons": 4, "target_directed_connections": 3,
+                "dataset": "BANC v888",
+                "edge_list_profile": "BANC v888 v2; never mixed with v3",
+            }))
+            self.assertEqual(read_summary(
+                path, {"neurons": 4, "directed_connections": 3},
+                {"neurons": 2, "directed_connections": 1},
+            )["dataset"], "BANC v888")
+            with self.assertRaisesRegex(RuntimeError, "base_neurons"):
+                read_summary(
+                    path, {"neurons": 4, "directed_connections": 3},
+                    {"neurons": 3, "directed_connections": 1},
+                )
+
+    def test_summary_cannot_claim_unmet_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "summary.json"
+            path.write_text(json.dumps({
+                "target_neurons": 5,
+                "target_directed_connections": 3,
+            }))
+            with self.assertRaisesRegex(RuntimeError, "does not meet target_neurons"):
+                read_summary(
+                    path, {"neurons": 4, "directed_connections": 3},
+                    {"neurons": 2, "directed_connections": 1},
+                )
 
     def test_baseline_soma_coordinates_must_be_preserved(self):
         changed = graph([101, 202, 303, 404], [0, 1, 2], [1, 2, 3], [4, 7, 2])
