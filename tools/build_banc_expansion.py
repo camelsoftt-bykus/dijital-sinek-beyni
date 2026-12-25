@@ -332,7 +332,15 @@ def main():
         if np.any(raw_base_ids <= 0):
             raise RuntimeError("Baseline graph contains zero or negative neuron IDs")
         if np.any(raw_base_w <= 0) or np.any(raw_base_w > np.iinfo(np.int32).max):
-            raise RuntimeError("Baseline weights are outside the positive int32 output range")
+            print(
+                "Baseline weight diagnostics:",
+                "dtype=", raw_base_w.dtype,
+                "min=", np.min(raw_base_w),
+                "max=", np.max(raw_base_w),
+                "above_int32=", int(np.count_nonzero(raw_base_w > np.iinfo(np.int32).max)),
+                "nonpositive=", int(np.count_nonzero(raw_base_w <= 0)),
+            )
+            raise RuntimeError("Baseline weights are outside the positive int32 output range; see diagnostics above")
         if np.any(raw_base_pre < 0) or np.any(raw_base_post < 0):
             raise RuntimeError("Baseline graph contains negative edge indices")
         if np.any(raw_base_pre >= len(raw_base_ids)) or np.any(raw_base_post >= len(raw_base_ids)):
