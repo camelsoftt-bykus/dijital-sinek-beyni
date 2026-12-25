@@ -143,19 +143,51 @@ def main() -> None:
     ], ignore_index=True)
     contact_score = contact_ids.groupby("id", sort=False)["count"].sum()
     meta_df["_contact_score"] = meta_df[id_col].map(contact_score).fillna(0)
-    meta_df = meta_df[meta_df["_contact_score"] > 0]
-    if len(meta_df) < TARGET_NEW:
-        raise RuntimeError(
-            f"Only {len(meta_df):,} missing, proofread neurons have >=5-synapse links "
-            f"to the current graph; refusing to add isolated or fabricated nodes."
+    seed_pool = meta_df[meta_df["_contact_score"] > 0].copy()
+    selected_ids = set()
+    if not seed_pool.empty:
+        seed_pool = seed_pool.sort_values(["_proof_rank", "_contact_score", id_col], ascending=[False, False, True], kind="stable")
+        selected_ids.update(seed_pool[id_col].head(TARGET_NEW).astype(str).tolist())
+
+    # Grow outward from the base-connected seed population through real directed
+    # BANC edges, treating reachability as undirected while preserving edge direction.
+    eligible_ids = set(meta_df[id_col].astype(str).tolist())
+    candidate_edges = edges[edges["pre"].isin(eligible_ids) & edges["post"].isin(eligible_ids)]
+    while len(selected_ids) < TARGET_NEW:
+        frontier = candidate_edges[
+            candidate_edges["pre"].isin(selected_ids) ^ candidate_edges["post"].isin(selected_ids)
+        ]
+        if frontier.empty:
+            break
+        frontier_ids = pd.concat([
+            frontier.loc[frontier["pre"].isin(selected_ids), ["post", "count"]].rename(columns={"post": "id"}),
+            frontier.loc[frontier["post"].isin(selected_ids), ["pre", "count"]].rename(columns={"pre": "id"}),
+        ], ignore_index=True)
+        frontier_score = frontier_ids.groupby("id", sort=False)["count"].sum()
+        frontier_score = frontier_score[~frontier_score.index.isin(selected_ids)]
+        if frontier_score.empty:
+            break
+        next_candidates = meta_df[meta_df[id_col].isin(frontier_score.index)].copy()
+        next_candidates["_contact_score"] = next_candidates[id_col].map(frontier_score).fillna(0)
+        next_candidates = next_candidates.sort_values(
+            ["_proof_rank", "_contact_score", id_col],
+            ascending=[False, False, True],
+            kind="stable",
         )
-    selected = meta_df.sort_values(
-        ["_proof_rank", "_contact_score", id_col],
-        ascending=[False, False, True],
-        kind="stable",
-    ).head(TARGET_NEW).copy()
+        remaining = TARGET_NEW - len(selected_ids)
+        selected_ids.update(next_candidates[id_col].head(remaining).astype(str).tolist())
+
+    if len(selected_ids) < TARGET_NEW:
+        raise RuntimeError(
+            f"Only {len(selected_ids):,} missing proofread/roughly-proofread neurons are reachable 
+            "from the existing graph through >=5-synapse BANC v888 edges; refusing to invent links."
+        )
+    selected = meta_df[meta_df[id_col].isin(selected_ids)].copy()
+    selected = selected.sort_values(["_proof_rank", "_contact_score", id_col], ascending=[False, False, True], kind="stable")
     new_ids = selected[id_col].astype(str).tolist()
     new_set = set(new_ids)
+    combined_set = base_set | new_set
+    print(f"Base neurons: {base_n:,}; selected new neurons: {len(new_ids):,}", flush=True)
     combined_set = base_set | new_set
     print(f"Base neurons: {base_n:,}; selected new neurons: {len(new_ids):,}", flush=True)
 
