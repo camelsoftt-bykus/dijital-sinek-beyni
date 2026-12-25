@@ -9,6 +9,8 @@ on:
     paths:
       - '.github/workflows/build-banc-expansion.yml'
       - 'tools/build_banc_expansion.py'
+      - 'tools/test_banc_builder_guards.py'
+      - 'tools/test_validate_banc_expansion.py'
 
 permissions:
   contents: read
