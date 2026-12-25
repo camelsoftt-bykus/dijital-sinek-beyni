@@ -20,9 +20,11 @@ import numpy as np
 import pandas as pd
 import pyarrow.feather as feather
 
+# Must match the exact NPZ served to the live application by api/graph.js.
 BASE_GRAPH_URL = (
-    "https://ykm2oawbooc8agbc.public.blob.vercel-storage.com/"
-    "flywire-subcircuit-banc-v888.npz"
+    "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/"
+    "download/banc-expanded-v888-preview/banc-expanded-v888.npz"
+    "?v=6ff5636d0c7b3d3d561f144e5edb0385e5b7c7f0"
 )
 GCS = (
     "https://storage.googleapis.com/"
@@ -382,6 +384,9 @@ def main():
     meta = meta_table.to_pandas(types_mapper=pd.ArrowDtype)
     edge_frame = edge_table.to_pandas(types_mapper=pd.ArrowDtype)
     source_audit = {
+        "base_graph_url": BASE_GRAPH_URL,
+        "base_graph_bytes": int(base_path.stat().st_size),
+        "base_graph_sha256": sha256_file(base_path),
         "metadata_url": META_URL,
         "edge_list_url": EDGES_URL,
         "metadata_bytes": int(meta_path.stat().st_size),
