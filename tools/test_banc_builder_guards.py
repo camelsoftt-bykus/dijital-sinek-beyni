@@ -8,6 +8,7 @@ from build_banc_expansion import (
     exact_positive_weights,
     parse_proofread,
     nodes_connected_to_base,
+    mandatory_bfs_tree_edges,
 )
 
 
@@ -45,8 +46,8 @@ class BuilderGuardTests(unittest.TestCase):
     def test_multiple_baseline_neurons_are_independent_bfs_roots(self):
         connected, _, parent, distance = nodes_connected_to_base(
             5,
-            np.asarray([2, 3], dtype=np.int32),
-            np.asarray([0, 4], dtype=np.int32),
+            np.asarray([0, 2, 3], dtype=np.int32),
+            np.asarray([1, 3, 4], dtype=np.int32),
             np.asarray([True, False, True, False, False]),
             np.asarray([], dtype=np.int32),
             np.asarray([], dtype=np.int32),
@@ -56,6 +57,31 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertEqual(int(parent[1]), 0)
         self.assertEqual(int(parent[3]), 2)
         self.assertEqual(int(parent[4]), 3)
+
+
+    def test_bfs_parent_edge_is_mandatory_and_uses_stronger_orientation(self):
+        n_nodes = 5
+        edge_pre = np.asarray([0, 2, 3, 2], dtype=np.int32)
+        edge_post = np.asarray([1, 1, 4, 3], dtype=np.int32)
+        weights = np.asarray([8, 3, 5, 11], dtype=np.int64)
+        keys = edge_pre.astype(np.int64) * n_nodes + edge_post
+        keep = mandatory_bfs_tree_edges(
+            keys, weights,
+            np.asarray([1, 3, 4], dtype=np.int32),
+            np.asarray([0, 2, 3], dtype=np.int32),
+            n_nodes,
+        )
+        self.assertEqual(keep.tolist(), [False, True, True, True])
+
+    def test_bfs_tree_fails_if_parent_edge_is_missing(self):
+        keys = np.asarray([0 * 4 + 2], dtype=np.int64)
+        with self.assertRaisesRegex(RuntimeError, "no matching directed source edge"):
+            mandatory_bfs_tree_edges(
+                keys, np.asarray([4], dtype=np.int64),
+                np.asarray([3], dtype=np.int32),
+                np.asarray([2], dtype=np.int32),
+                4,
+            )
 
     def test_uint64_ids_preserve_values_above_float_exact_range(self):
         values = pd.Series([2**63 + 17, 2**63 + 29], dtype="uint64")
