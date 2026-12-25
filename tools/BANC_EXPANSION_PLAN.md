@@ -1,7 +1,6 @@
 # BANC expansion: safe preparation plan
 
-This document is preparation only. It does not change the browser graph, runtime
-loader, production deployment, or active dataset.
+This document records the staged expansion pipeline. The 140k/2.5m BANC v888 candidate passed QA and is currently referenced by the production graph loader. The next 160k/3m candidate is built and published under a separate preview release; it must not replace the production asset until preview validation.
 
 ## Source of truth and version policy
 
@@ -35,8 +34,10 @@ loader, production deployment, or active dataset.
   endpoint IDs exist in the v888 metadata universe.
 - Report null IDs, duplicate IDs, duplicate ordered pairs, proofread status
   counts, coordinate coverage, and per-region counts.
-- Keep only the chosen quality tier. If the proofread field is absent or its
-  values cannot be parsed, stop rather than treating every row as eligible.
+- Require a parseable proofread field. For strict tiers, include only proofread
+  neurons. For the explicitly mixed 160k preview tier, preserve the proofread
+  flag and admit unproofread neurons only through verified source edges to the
+  baseline; never silently relabel them as proofread.
 - Use root_position_nm only when its unit is explicit. If only voxel or
   unit-ambiguous coordinates exist, leave soma coordinates missing until the
   exact source transform is independently validated.
@@ -81,7 +82,7 @@ A candidate is rejected unless all checks pass:
 11. Memory, file-size, Worker processing, and mobile rendering are measured on a
     preview build before any app integration.
 
-## Current prepared QA tools
+## Current QA tools
 
 - tools/validate_banc_expansion.py: non-mutating structural, identity,
   edge-weight preservation, and connectivity validator.
