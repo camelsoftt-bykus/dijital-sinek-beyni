@@ -182,6 +182,40 @@ def nodes_connected_to_base(
     return connected, int(component_count), predecessor[:n_nodes], distance[:n_nodes]
 
 
+
+def mandatory_bfs_tree_edges(
+    induced_keys: np.ndarray,
+    edge_weights: np.ndarray,
+    tree_nodes: np.ndarray,
+    tree_parents: np.ndarray,
+    n_nodes: int,
+) -> np.ndarray:
+    """Mark one real directed source edge for each BFS parent-child relation."""
+    if len(tree_nodes) != len(tree_parents):
+        raise RuntimeError("BFS tree node and parent arrays have different lengths")
+    if np.any(tree_parents < 0) or np.any(tree_parents >= n_nodes):
+        raise RuntimeError("A selected new neuron has no valid baseline attachment path")
+    source_order = np.argsort(induced_keys, kind="stable")
+    sorted_source_keys = induced_keys[source_order]
+    forward_keys = tree_nodes.astype(np.int64) * n_nodes + tree_parents.astype(np.int64)
+    reverse_keys = tree_parents.astype(np.int64) * n_nodes + tree_nodes.astype(np.int64)
+    forward_pos = np.searchsorted(sorted_source_keys, forward_keys)
+    reverse_pos = np.searchsorted(sorted_source_keys, reverse_keys)
+    has_forward = forward_pos < len(sorted_source_keys)
+    has_reverse = reverse_pos < len(sorted_source_keys)
+    has_forward[has_forward] &= sorted_source_keys[forward_pos[has_forward]] == forward_keys[has_forward]
+    has_reverse[has_reverse] &= sorted_source_keys[reverse_pos[has_reverse]] == reverse_keys[has_reverse]
+    if np.any(~(has_forward | has_reverse)):
+        raise RuntimeError("A BFS attachment relation has no matching directed source edge")
+    forward_weight = np.zeros(len(tree_nodes), dtype=np.int64)
+    reverse_weight = np.zeros(len(tree_nodes), dtype=np.int64)
+    forward_weight[has_forward] = edge_weights[source_order[forward_pos[has_forward]]]
+    reverse_weight[has_reverse] = edge_weights[source_order[reverse_pos[has_reverse]]]
+    choose_forward = has_forward & (~has_reverse | (forward_weight >= reverse_weight))
+    tree_edge_keys = np.where(choose_forward, forward_keys, reverse_keys)
+    return np.isin(induced_keys, tree_edge_keys, assume_unique=False)
+
+
 def find_column(frame: pd.DataFrame, candidates: tuple[str, ...], required=True):
     for name in candidates:
         if name in frame.columns:
@@ -525,29 +559,11 @@ def main():
     # neuron even though it was reachable in the complete source graph.
     tree_nodes = selected_indices[~base_mask[selected_indices]].astype(np.int64)
     tree_parents = tree_parent[tree_nodes].astype(np.int64)
-    if np.any(tree_parents < 0) or np.any(tree_parents >= n_nodes):
-        raise RuntimeError("A selected new neuron has no valid baseline attachment path")
     if np.any(~selected[tree_parents]):
         raise RuntimeError("A selected neuron's BFS parent was not selected before it")
-    source_order = np.argsort(induced_keys, kind="stable")
-    sorted_source_keys = induced_keys[source_order]
-    forward_keys = tree_nodes * n_nodes + tree_parents
-    reverse_keys = tree_parents * n_nodes + tree_nodes
-    forward_pos = np.searchsorted(sorted_source_keys, forward_keys)
-    reverse_pos = np.searchsorted(sorted_source_keys, reverse_keys)
-    has_forward = forward_pos < len(sorted_source_keys)
-    has_reverse = reverse_pos < len(sorted_source_keys)
-    has_forward[has_forward] &= sorted_source_keys[forward_pos[has_forward]] == forward_keys[has_forward]
-    has_reverse[has_reverse] &= sorted_source_keys[reverse_pos[has_reverse]] == reverse_keys[has_reverse]
-    if np.any(~(has_forward | has_reverse)):
-        raise RuntimeError("A BFS attachment relation has no matching directed source edge")
-    forward_weight = np.zeros(len(tree_nodes), dtype=np.int64)
-    reverse_weight = np.zeros(len(tree_nodes), dtype=np.int64)
-    forward_weight[has_forward] = iw[source_order[forward_pos[has_forward]]]
-    reverse_weight[has_reverse] = iw[source_order[reverse_pos[has_reverse]]]
-    choose_forward = has_forward & (~has_reverse | (forward_weight >= reverse_weight))
-    tree_edge_keys = np.where(choose_forward, forward_keys, reverse_keys)
-    mandatory_tree = np.isin(induced_keys, tree_edge_keys, assume_unique=False)
+    mandatory_tree = mandatory_bfs_tree_edges(
+        induced_keys, iw, tree_nodes, tree_parents, n_nodes
+    )
 
     dng_pre = np.char.startswith(cell_types[ipre], "DNg02_")
     wing_post = (
