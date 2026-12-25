@@ -1,6 +1,12 @@
 name: Build BANC v888 +20k connectome
 
 on:
+  pull_request:
+    branches:
+      - expansion-140k-stage
+    paths:
+      - "scripts/build_banc_v888_extension.py"
+      - ".github/workflows/build-connectome-expansion.yml"
   push:
     branches:
       - connectome-expansion-20k
