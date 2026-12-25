@@ -2,6 +2,11 @@ name: Build expanded BANC v888 network
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - perf2-rate-cache
+    paths:
+      - '.github/workflows/build-banc-expansion.yml'
 
 permissions:
   contents: read
