@@ -514,14 +514,19 @@ def main():
     if proofread_col:
         proofread_values = meta[proofread_col]
         proofread_missing_count = int(proofread_values.isna().sum())
-        eligible = parse_proofread(proofread_values)
-        source_audit["proofread_true_rows"] = int(eligible.sum())
-        source_audit["proofread_false_rows"] = int(len(eligible) - eligible.sum() - proofread_missing_count)
+        proofread_mask = parse_proofread(proofread_values)
+        source_audit["proofread_true_rows"] = int(proofread_mask.sum())
+        source_audit["proofread_false_rows"] = int(len(proofread_mask) - proofread_mask.sum() - proofread_missing_count)
         source_audit["proofread_missing_rows"] = proofread_missing_count
     else:
         raise RuntimeError("BANC metadata has no proofread column; refusing an unverified expansion")
+    # Keep proofread status explicit. For this expansion tier, allow
+    # unproofread BANC neurons only when real v2 edges connect them to the
+    # immutable baseline; rank proofread neurons first at equal BFS depth.
+    # No synthetic IDs, coordinates, or connections are introduced.
+    eligible = np.ones(len(meta_ids), dtype=bool)
     eligible |= base_mask
-    print("Eligible proofread-or-legacy neurons: " + format(int(eligible.sum()), ","))
+    print("Source neurons before connectivity gate: " + format(int(eligible.sum()), ","))
 
     # Decode only one Arrow record batch at a time. The compact int32/int64
     # arrays are retained for graph construction; the large Arrow/Pandas edge
@@ -632,7 +637,8 @@ def main():
     # motor populations, then weighted degree for deterministic expansion.
     rank_order = np.lexsort((
         np.arange(n_nodes), -degree, -forced.astype(np.int8),
-        -touch, -flight_bridge_score, tree_distance
+        -touch, -flight_bridge_score, -proofread_mask.astype(np.int8),
+        tree_distance
     ))
     candidates = rank_order[(~base_mask[rank_order]) & eligible[rank_order]]
     selected_order = list(base_idx.tolist())
@@ -824,7 +830,9 @@ def main():
         "source_edges": "banc_888_edgelist_simple_v2.feather",
         "edge_weight_semantics": "count field; detected synapse count per directed neuron pair in the BANC v2 simple edge list (not an individual synapse record)",
         "edge_list_profile": "BANC v888 v2; never mixed with v3",
-        "proofread_filter": "proofread == true, plus exact legacy baseline neurons retained",
+        "proofread_filter": "proofread neurons prioritized; unproofread source neurons may be included only when connected to the immutable baseline and are explicitly flagged",
+        "selected_proofread_neurons": int(proofread_mask[selected_indices].sum()),
+        "selected_unproofread_neurons": int(len(selected_indices) - proofread_mask[selected_indices].sum()),
         "duplicate_source_pairs": "rejected; no unverified aggregation",
         "base_neurons": int(len(base_ids)),
         "base_edges": int(len(base_pre)),
@@ -839,7 +847,7 @@ def main():
         "flight_bridge_nodes_preserved": flight_bridge_nodes_preserved,
         "flight_bridge_edges_preserved": int(np.count_nonzero(mandatory_flight_bridge)),
         "source_neurons_available": int(n_nodes),
-        "eligible_proofread_or_legacy_neurons": int(eligible.sum()),
+        "eligible_connected_source_neurons": int(eligible.sum()),
         "selected_region_counts": {str(key): int(value) for key, value in pd.Series(out_regions).value_counts().items()},
         "selected_cell_type_counts_top_30": {str(key): int(value) for key, value in pd.Series(out_types).value_counts().head(30).items()},
         "source_edges_available": int(len(pre_idx)),
@@ -860,6 +868,7 @@ def main():
         region=out_regions,
         super_class=out_super,
         cell_class=out_classes,
+        proofread=proofread_mask[selected_indices].astype(np.uint8),
         soma_xyz=out_soma_xyz,
         pre=out_pre.astype(np.int32),
         post=out_post.astype(np.int32),
