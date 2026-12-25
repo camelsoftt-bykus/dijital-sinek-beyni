@@ -1,0 +1,48 @@
+name: Build BANC v888 +20k connectome
+
+on:
+  pull_request:
+    branches:
+      - expansion-140k-stage
+    paths:
+      - "scripts/build_banc_v888_extension.py"
+      - ".github/workflows/build-connectome-expansion.yml"
+  push:
+    branches:
+      - connectome-expansion-20k
+    paths:
+      - "scripts/build_banc_v888_extension.py"
+      - ".github/workflows/build-connectome-expansion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install data tooling
+        run: python -m pip install --upgrade pip numpy pandas pyarrow requests
+      - name: Build verified 20k extension
+        env:
+          TARGET_NEW_NEURONS: "20000"
+        run: python scripts/build_banc_v888_extension.py
+      - name: Publish immutable preview data asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: connectome-expansion-20k-preview
+          ASSET: banc-expanded-v888-20k.npz
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" \
+              --title "BANC v888 connectome +20k preview" \
+              --notes "Generated from BANC v888 metadata and v2 directed synaptic edge list. Existing graph nodes and edges are preserved. New nodes are proofread/roughly-proofread neurons with real >=5-synapse connections to the base graph. See repository workflow and source attribution."
+          fi
