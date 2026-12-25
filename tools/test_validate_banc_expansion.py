@@ -2,7 +2,8 @@
 import unittest
 import numpy as np
 
-from validate_banc_expansion import validate_structure, verify_base_preserved
+from validate_banc_expansion import (validate_structure, verify_base_preserved,
+                                     verify_new_neurons_reach_base)
 
 
 def graph(ids, pre, post, weights):
@@ -52,6 +53,16 @@ class ValidatorTests(unittest.TestCase):
         bad = graph([101, 202, 303], [0, 0], [1, 1], [2, 3])
         with self.assertRaisesRegex(RuntimeError, "duplicate directed"):
             validate_structure(bad, "test")
+
+    def test_new_neuron_disconnected_from_base_is_rejected(self):
+        bad = graph([101, 202, 303, 404], [0, 1], [1, 3], [4, 2])
+        with self.assertRaisesRegex(RuntimeError, "disconnected"):
+            verify_new_neurons_reach_base(bad, 3)
+
+    def test_new_neuron_connected_through_other_new_neuron_passes(self):
+        good = graph([101, 202, 303, 404, 505], [0, 3, 4], [1, 4, 2], [4, 2, 2])
+        result = verify_new_neurons_reach_base(good, 3)
+        self.assertTrue(result["all_new_neurons_reach_an_original_neuron"])
 
     def test_invalid_endpoint_is_rejected(self):
         bad = graph([101, 202, 303], [0], [3], [1])

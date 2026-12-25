@@ -95,6 +95,53 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
     }
 
 
+def verify_new_neurons_reach_base(graph: dict[str, np.ndarray],
+                                 base_neuron_count: int) -> dict:
+    """Require every added neuron to reach at least one legacy neuron.
+
+    Connectivity is checked as an undirected graph for reachability only;
+    the stored synapse edges remain directed and are never rewritten.
+    """
+    n = len(graph["root_id"])
+    parent = np.arange(n, dtype=np.int32)
+    rank = np.zeros(n, dtype=np.uint8)
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = int(parent[x])
+        return x
+
+    pre = graph["pre"]
+    post = graph["post"]
+    for a, b in zip(pre, post):
+        ra, rb = find(int(a)), find(int(b))
+        if ra == rb:
+            continue
+        if rank[ra] < rank[rb]:
+            ra, rb = rb, ra
+        parent[rb] = ra
+        if rank[ra] == rank[rb]:
+            rank[ra] += 1
+
+    roots = np.fromiter((find(i) for i in range(n)), dtype=np.int32, count=n)
+    base_roots = set(roots[:base_neuron_count].tolist())
+    new_roots = roots[base_neuron_count:]
+    unattached = np.asarray([root not in base_roots for root in new_roots], dtype=bool)
+    count = int(unattached.sum())
+    if count:
+        raise RuntimeError(
+            f"{count:,} newly added neurons are in components disconnected "
+            "from every original neuron"
+        )
+    return {
+        "all_new_neurons_reach_an_original_neuron": True,
+        "new_neurons_checked": int(n - base_neuron_count),
+        "disconnected_new_neurons": 0,
+        "weak_components_total": int(len(np.unique(roots))),
+    }
+
+
 def verify_base_preserved(base: dict[str, np.ndarray],
                           candidate: dict[str, np.ndarray]) -> dict:
     base_ids = base["root_id"]
@@ -164,6 +211,7 @@ def main() -> int:
     base_stats = validate_structure(base, "base")
     candidate_stats = validate_structure(candidate, "candidate")
     preservation = verify_base_preserved(base, candidate)
+    connectivity = verify_new_neurons_reach_base(candidate, len(base["root_id"]))
     summary = read_summary(args.summary, candidate_stats)
 
     report = {
@@ -171,6 +219,7 @@ def main() -> int:
         "base": base_stats,
         "candidate": candidate_stats,
         "preservation": preservation,
+        "connectivity": connectivity,
         "builder_summary_checked": summary is not None,
         "notes": [
             "NaN coordinates are allowed and counted; they are never fabricated.",
