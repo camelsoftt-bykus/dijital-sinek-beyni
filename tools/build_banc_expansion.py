@@ -18,7 +18,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.feather as feather
+import pyarrow.ipc as ipc
 
 # Must match the exact NPZ served to the live application by api/graph.js.
 BASE_GRAPH_URL = (
@@ -375,14 +377,16 @@ def main():
     ):
         raise RuntimeError("Current graph contains an out-of-range neuron index")
 
-    print("Reading official BANC v888 tables")
+    print("Reading official BANC v888 metadata and memory-mapped edge batches")
     meta_table = feather.read_table(meta_path)
-    edge_table = feather.read_table(edges_path)
+    edge_source = pa.memory_map(str(edges_path), "r")
+    edge_reader = ipc.open_file(edge_source)
     meta_schema = {field.name: str(field.type) for field in meta_table.schema}
-    edge_schema = {field.name: str(field.type) for field in edge_table.schema}
-    # Arrow-backed nullable columns preserve uint64 IDs without float64 rounding.
+    edge_schema = {field.name: str(field.type) for field in edge_reader.schema}
+    # Keep metadata resident (small), but never materialize the full edge table
+    # as both an Arrow table and a Pandas frame.
     meta = meta_table.to_pandas(types_mapper=pd.ArrowDtype)
-    edge_frame = edge_table.to_pandas(types_mapper=pd.ArrowDtype)
+    edge_rows = sum(edge_reader.get_batch(i).num_rows for i in range(edge_reader.num_record_batches))
     source_audit = {
         "base_graph_url": BASE_GRAPH_URL,
         "base_graph_bytes": int(base_path.stat().st_size),
@@ -395,17 +399,23 @@ def main():
         "edge_list_sha256": sha256_file(edges_path),
         "metadata_rows": int(len(meta)),
         "build_timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "edge_rows": int(len(edge_frame)),
+        "edge_rows": int(edge_rows),
         "metadata_columns": meta_schema,
         "edge_columns": edge_schema,
+        "edge_read_mode": "memory-mapped Arrow record batches",
     }
 
     id_col = find_column(meta, ("banc_888_id", "root_888"))
     source_audit["metadata_id_column"] = id_col
     source_audit["metadata_null_id_rows"] = int(meta[id_col].isna().sum())
-    pre_col = find_column(edge_frame, ("pre", "pre_pt_root_id", "pre_root_id"))
-    post_col = find_column(edge_frame, ("post", "post_pt_root_id", "post_root_id"))
-    weight_col = find_column(edge_frame, ("count", "n", "syn_count", "weight"))
+    def source_column(candidates):
+        for name in candidates:
+            if name in edge_schema:
+                return name
+        raise RuntimeError(f"Required edge column not found. Tried {candidates}; available columns: {list(edge_schema)}")
+    pre_col = source_column(("pre", "pre_pt_root_id", "pre_root_id"))
+    post_col = source_column(("post", "post_pt_root_id", "post_root_id"))
+    weight_col = source_column(("count", "n", "syn_count", "weight"))
 
     meta_ids = exact_uint64(meta[id_col], f"metadata {id_col}", allow_null=True)
     source_audit["metadata_zero_id_rows"] = int(np.count_nonzero(meta_ids == 0) - source_audit["metadata_null_id_rows"])
@@ -453,17 +463,37 @@ def main():
     eligible |= base_mask
     print("Eligible proofread-or-legacy neurons: " + format(int(eligible.sum()), ","))
 
-    raw_pre = exact_uint64(edge_frame[pre_col], f"edge endpoint {pre_col}", allow_null=False)
-    raw_post = exact_uint64(edge_frame[post_col], f"edge endpoint {post_col}", allow_null=False)
-    raw_w = exact_positive_weights(edge_frame[weight_col], f"edge weight {weight_col}")
-    del edge_frame
-
-    pre_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_pre), dtype=np.int32, count=len(raw_pre))
-    post_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_post), dtype=np.int32, count=len(raw_post))
-    missing_endpoint = (pre_idx < 0) | (post_idx < 0)
-    if np.any(missing_endpoint):
-        raise RuntimeError(f"{int(missing_endpoint.sum()):,} source edges reference IDs absent from v888 metadata")
-    del missing_endpoint, raw_pre, raw_post
+    # Decode only one Arrow record batch at a time. The compact int32/int64
+    # arrays are retained for graph construction; the large Arrow/Pandas edge
+    # representations are never duplicated in memory.
+    pre_chunks, post_chunks, weight_chunks = [], [], []
+    batch_size_total = 0
+    for batch_number in range(edge_reader.num_record_batches):
+        batch = edge_reader.get_batch(batch_number)
+        batch_size_total += batch.num_rows
+        def batch_series(column_name):
+            column_index = edge_reader.schema.get_field_index(column_name)
+            return batch.column(column_index).to_pandas(types_mapper=pd.ArrowDtype)
+        raw_pre_batch = exact_uint64(batch_series(pre_col), f"edge endpoint {pre_col}", allow_null=False)
+        raw_post_batch = exact_uint64(batch_series(post_col), f"edge endpoint {post_col}", allow_null=False)
+        raw_w_batch = exact_positive_weights(batch_series(weight_col), f"edge weight {weight_col}")
+        pre_batch = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_pre_batch), dtype=np.int32, count=len(raw_pre_batch))
+        post_batch = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_post_batch), dtype=np.int32, count=len(raw_post_batch))
+        missing_endpoint = (pre_batch < 0) | (post_batch < 0)
+        if np.any(missing_endpoint):
+            raise RuntimeError(f"{int(missing_endpoint.sum()):,} source edges in batch {batch_number} reference IDs absent from v888 metadata")
+        pre_chunks.append(pre_batch)
+        post_chunks.append(post_batch)
+        weight_chunks.append(raw_w_batch)
+        if (batch_number + 1) % 8 == 0 or batch_number + 1 == edge_reader.num_record_batches:
+            print(f"Decoded {batch_size_total:,}/{edge_rows:,} BANC edges")
+        del batch, raw_pre_batch, raw_post_batch, raw_w_batch, pre_batch, post_batch, missing_endpoint
+    if batch_size_total != edge_rows:
+        raise RuntimeError("Arrow edge batch row count does not match source audit")
+    pre_idx = np.concatenate(pre_chunks)
+    post_idx = np.concatenate(post_chunks)
+    raw_w = np.concatenate(weight_chunks)
+    del pre_chunks, post_chunks, weight_chunks, edge_reader, edge_source, meta_table
 
     # Duplicate ordered pairs are an upstream data-quality question. Do not sum
     # them without proof that rows are disjoint partitions of the same pair.
