@@ -57,6 +57,55 @@ def download(url: str, path: Path) -> None:
         raise RuntimeError(f"Empty download: {url}")
 
 
+def sha256_file(path: Path) -> str:
+    """Hash large source files incrementally without duplicating them in RAM."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def exact_uint64(series: pd.Series, label: str, allow_null: bool) -> np.ndarray:
+    """Parse IDs without float-rounding large 64-bit root identifiers."""
+    values = []
+    for row, value in enumerate(series.tolist()):
+        if value is None or (isinstance(value, (float, np.floating)) and np.isnan(value)):
+            if allow_null:
+                values.append(0)
+                continue
+            raise RuntimeError(f"{label}: null value at row {row}")
+        if isinstance(value, (bool, np.bool_)):
+            raise RuntimeError(f"{label}: boolean is not a valid integer ID at row {row}")
+        if isinstance(value, (float, np.floating)):
+            if not np.isfinite(value) or not float(value).is_integer() or abs(value) > 2**53:
+                raise RuntimeError(f"{label}: unsafe/non-integral floating ID at row {row}")
+            parsed = int(value)
+        else:
+            try:
+                parsed = int(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise RuntimeError(f"{label}: invalid integer ID at row {row}: {value!r}") from exc
+            if isinstance(value, str) and str(parsed) != value.strip():
+                raise RuntimeError(f"{label}: non-canonical integer ID at row {row}: {value!r}")
+        if parsed < 0 or parsed > np.iinfo(np.uint64).max:
+            raise RuntimeError(f"{label}: ID outside uint64 range at row {row}")
+        values.append(parsed)
+    return np.asarray(values, dtype=np.uint64)
+
+
+def exact_positive_weights(series: pd.Series, label: str) -> np.ndarray:
+    """Require positive integral weights representable by the browser's int32 schema."""
+    values = pd.to_numeric(series, errors="coerce").to_numpy(dtype=np.float64)
+    if not np.all(np.isfinite(values)):
+        raise RuntimeError(f"{label}: null or non-numeric weights found")
+    if np.any(values <= 0) or np.any(values != np.floor(values)):
+        raise RuntimeError(f"{label}: weights must be positive whole numbers")
+    if np.any(values > np.iinfo(np.int32).max):
+        raise RuntimeError(f"{label}: weight exceeds the output int32 limit")
+    return values.astype(np.int64)
+
+
 def find_column(frame: pd.DataFrame, candidates: tuple[str, ...], required=True):
     for name in candidates:
         if name in frame.columns:
@@ -146,6 +195,12 @@ def main():
         base_classes = np.asarray(z["cell_class"]).astype(str)
     if len(base_pre) != len(base_post) or len(base_pre) != len(base_w):
         raise RuntimeError("Current graph edge arrays have inconsistent lengths")
+    if len(np.unique(base_ids)) != len(base_ids) or np.any(base_ids == 0):
+        raise RuntimeError("Current graph has duplicate or zero neuron IDs")
+    if np.any(base_w <= 0) or np.any(base_w > np.iinfo(np.int32).max):
+        raise RuntimeError("Current graph weights are outside the positive int32 output range")
+    if len(np.unique(base_pre * max(1, len(base_ids)) + base_post)) != len(base_pre):
+        raise RuntimeError("Current graph contains duplicate directed neuron pairs")
     if len(base_pre) and (
         base_pre.min() < 0 or base_post.min() < 0
         or base_pre.max() >= len(base_ids) or base_post.max() >= len(base_ids)
@@ -164,20 +219,20 @@ def main():
         "edge_list_url": EDGES_URL,
         "metadata_bytes": int(meta_path.stat().st_size),
         "edge_list_bytes": int(edges_path.stat().st_size),
-        "metadata_sha256": hashlib.sha256(meta_path.read_bytes()).hexdigest(),
-        "edge_list_sha256": hashlib.sha256(edges_path.read_bytes()).hexdigest(),
+        "metadata_sha256": sha256_file(meta_path),
+        "edge_list_sha256": sha256_file(edges_path),
         "metadata_rows": int(len(meta)),
         "edge_rows": int(len(edge_frame)),
         "metadata_columns": meta_schema,
         "edge_columns": edge_schema,
     }
 
-    id_col = find_column(meta, ("banc_888_id", "root_888", "pt_root_id", "root_id", "rootId"))
+    id_col = find_column(meta, ("banc_888_id", "root_888"))
     pre_col = find_column(edge_frame, ("pre", "pre_pt_root_id", "pre_root_id"))
     post_col = find_column(edge_frame, ("post", "post_pt_root_id", "post_root_id"))
     weight_col = find_column(edge_frame, ("count", "n", "syn_count", "weight"))
 
-    meta_ids = pd.to_numeric(meta[id_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
+    meta_ids = exact_uint64(meta[id_col], f"metadata {id_col}", allow_null=True)
     valid_meta = meta_ids != 0
     meta = meta.loc[valid_meta].copy().reset_index(drop=True)
     meta_ids = meta_ids[valid_meta]
@@ -204,7 +259,7 @@ def main():
             if column in missing_rows.columns:
                 missing_rows[column] = values[missing_base_indices]
         meta = pd.concat((meta, missing_rows), ignore_index=True)
-        meta_ids = pd.to_numeric(meta[id_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
+        meta_ids = exact_uint64(meta[id_col], f"metadata {id_col}", allow_null=True)
     id_to_idx = {int(root): i for i, root in enumerate(meta_ids)}
     base_idx = np.fromiter((id_to_idx[int(root)] for root in base_ids), dtype=np.int32)
     base_mask = np.zeros(len(meta_ids), dtype=bool)
@@ -216,22 +271,22 @@ def main():
             eligible = proofread_values.fillna(False).to_numpy(dtype=bool).copy()
         else:
             proofread_text = proofread_values.astype(str).str.strip().str.lower()
-            eligible = proofread_text.isin(("true", "t", "1", "1.0", "yes")).to_numpy().copy()
+            known_true = ("true", "t", "1", "1.0", "yes")
+            known_false = ("false", "f", "0", "0.0", "no", "nan", "none", "")
+            unknown = ~proofread_text.isin((*known_true, *known_false))
+            if bool(unknown.any()):
+                examples = proofread_text[unknown].value_counts().head(10).to_dict()
+                raise RuntimeError(f"Unrecognized proofread values: {examples}")
+            eligible = proofread_text.isin(known_true).to_numpy().copy()
     else:
         raise RuntimeError("BANC metadata has no proofread column; refusing an unverified expansion")
     eligible |= base_mask
     print("Eligible proofread-or-legacy neurons: " + format(int(eligible.sum()), ","))
 
-    numeric_pre = pd.to_numeric(edge_frame[pre_col], errors="coerce")
-    numeric_post = pd.to_numeric(edge_frame[post_col], errors="coerce")
-    numeric_weight = pd.to_numeric(edge_frame[weight_col], errors="coerce")
-    invalid_source_rows = numeric_pre.isna() | numeric_post.isna() | numeric_weight.isna() | (numeric_weight <= 0)
-    if bool(invalid_source_rows.any()):
-        raise RuntimeError(f"Source edge list contains {int(invalid_source_rows.sum()):,} invalid endpoint/weight rows")
-    raw_pre = numeric_pre.to_numpy(dtype=np.uint64)
-    raw_post = numeric_post.to_numpy(dtype=np.uint64)
-    raw_w = numeric_weight.to_numpy(dtype=np.int64)
-    del edge_frame, numeric_pre, numeric_post, numeric_weight
+    raw_pre = exact_uint64(edge_frame[pre_col], f"edge endpoint {pre_col}", allow_null=False)
+    raw_post = exact_uint64(edge_frame[post_col], f"edge endpoint {post_col}", allow_null=False)
+    raw_w = exact_positive_weights(edge_frame[weight_col], f"edge weight {weight_col}")
+    del edge_frame
 
     pre_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_pre), dtype=np.int32, count=len(raw_pre))
     post_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_post), dtype=np.int32, count=len(raw_post))
@@ -239,20 +294,17 @@ def main():
     if np.any(missing_endpoint):
         raise RuntimeError(f"{int(missing_endpoint.sum()):,} source edges reference IDs absent from v888 metadata")
     del missing_endpoint, raw_pre, raw_post
+
+    # Duplicate ordered pairs are an upstream data-quality question. Do not sum
+    # them without proof that rows are disjoint partitions of the same pair.
+    source_pair_keys = pre_idx.astype(np.int64) * len(meta_ids) + post_idx.astype(np.int64)
+    if len(np.unique(source_pair_keys)) != len(source_pair_keys):
+        raise RuntimeError("Source v2 edge list contains duplicate directed neuron pairs; inspect before aggregation")
+    del source_pair_keys
+
     eligible_edges = eligible[pre_idx] & eligible[post_idx]
     pre_idx, post_idx, raw_w = pre_idx[eligible_edges], post_idx[eligible_edges], raw_w[eligible_edges]
     del eligible_edges
-
-    # Collapse any repeated rows for a neuron pair; the exported simple edge list
-    # is normally already unique, but this makes the conversion deterministic.
-    pair_key = pre_idx.astype(np.int64) * len(meta_ids) + post_idx.astype(np.int64)
-    unique_key, inverse = np.unique(pair_key, return_inverse=True)
-    if len(unique_key) != len(pair_key):
-        print(f"Aggregating {len(pair_key) - len(unique_key):,} repeated pair rows")
-        raw_w = np.bincount(inverse, weights=raw_w, minlength=len(unique_key)).astype(np.int64)
-        pre_idx = (unique_key // len(meta_ids)).astype(np.int32)
-        post_idx = (unique_key % len(meta_ids)).astype(np.int32)
-    del pair_key, unique_key, inverse
 
     n_nodes = len(meta_ids)
     touch = np.zeros(n_nodes, dtype=np.float64)
@@ -376,6 +428,8 @@ def main():
     chosen = np.flatnonzero(keep)
     out_pre = remap[ipre[chosen]]
     out_post = remap[ipost[chosen]]
+    if len(iw) and (np.any(iw <= 0) or np.any(iw > np.iinfo(np.int32).max)):
+        raise RuntimeError("Selected source weights cannot be represented safely as int32")
     out_w = iw[chosen].astype(np.int32)
     if np.any(missing):
         out_pre = np.concatenate((out_pre, remap[bpre[missing]]))
@@ -455,6 +509,10 @@ def main():
         "source": "Harvard Dataverse / Lee Lab public Google Cloud Storage",
         "source_metadata": "banc_888_meta.feather",
         "source_edges": "banc_888_edgelist_simple_v2.feather",
+        "edge_weight_semantics": "count field; detected synapse count per directed neuron pair in the BANC v2 simple edge list (not an individual synapse record)",
+        "edge_list_profile": "BANC v888 v2; never mixed with v3",
+        "proofread_filter": "proofread == true, plus exact legacy baseline neurons retained",
+        "duplicate_source_pairs": "rejected; no unverified aggregation",
         "base_neurons": int(len(base_ids)),
         "base_edges": int(len(base_pre)),
         "expanded_neurons": int(len(out_ids)),
