@@ -243,6 +243,24 @@ def strings(series: pd.Series | None, length: int, default="") -> np.ndarray:
             values.append(str(value))
     return np.asarray(values, dtype=str)
 
+
+def preserve_baseline_soma_coordinates(candidate_xyz, baseline_xyz):
+    """Keep existing application soma anchors in the immutable base prefix."""
+    result = np.asarray(candidate_xyz).copy()
+    if result.ndim != 2 or result.shape[1] != 3:
+        raise RuntimeError("Candidate soma coordinates must have shape (neurons, 3)")
+    if baseline_xyz is None:
+        return result
+    baseline = np.asarray(baseline_xyz)
+    if baseline.ndim != 2 or baseline.shape[1] != 3:
+        raise RuntimeError("Baseline soma coordinates must have shape (neurons, 3)")
+    if len(baseline) > len(result):
+        raise RuntimeError("Baseline soma coordinate count exceeds candidate neuron count")
+    if baseline.dtype.kind not in "fiu" or np.isinf(baseline).any():
+        raise RuntimeError("Baseline soma coordinates contain invalid values")
+    result[:len(baseline)] = baseline
+    return result
+
 def soma_coordinates(meta: pd.DataFrame, length: int) -> np.ndarray:
     """Return BANC soma anchors in nanometres, preserving missing values as NaN."""
     # Only use coordinates whose units are explicit in the source column name.
@@ -304,6 +322,7 @@ def main():
         raw_base_pre = np.asarray(z["pre"])
         raw_base_post = np.asarray(z["post"])
         raw_base_w = np.asarray(z["w"])
+        raw_base_soma = np.asarray(z["soma_xyz"]) if "soma_xyz" in z.files else None
         if any(array.dtype.kind not in "iu" for array in (
             raw_base_ids, raw_base_pre, raw_base_post, raw_base_w
         )):
@@ -326,6 +345,8 @@ def main():
         base_regions = np.asarray(z["region"]).astype(str)
         base_super = np.asarray(z["super_class"]).astype(str)
         base_classes = np.asarray(z["cell_class"]).astype(str)
+    if raw_base_soma is not None and (raw_base_soma.shape != (len(base_ids), 3) or raw_base_soma.dtype.kind not in "fiu" or np.isinf(raw_base_soma).any()):
+        raise RuntimeError("Baseline soma_xyz must be a valid (neurons, 3) coordinate array")
     for field_name, field_values in (
         ("cell_type", base_types), ("side", base_sides), ("fafb_id", base_fafb),
         ("region", base_regions), ("super_class", base_super), ("cell_class", base_classes),
@@ -629,6 +650,7 @@ def main():
     out_classes = cell_classes[selected_indices]
     out_ids = meta_ids[selected_indices]
     out_soma_xyz = soma_coordinates(selected_meta, len(selected_indices))
+    out_soma_xyz = preserve_baseline_soma_coordinates(out_soma_xyz, raw_base_soma)
 
     # Verify that every original neuron and every original edge remains represented.
     if not np.array_equal(out_ids[:len(base_ids)], base_ids):
