@@ -189,6 +189,35 @@ def nodes_connected_to_base(
 
 
 
+def flight_bridge_priority_scores(
+    n_nodes: int,
+    edge_pre: np.ndarray,
+    edge_post: np.ndarray,
+    edge_weights: np.ndarray,
+    base_mask: np.ndarray,
+    cell_types: np.ndarray,
+    super_classes: np.ndarray,
+    cell_classes: np.ndarray,
+) -> np.ndarray:
+    """Score candidates bridging baseline sensory/visual input to flight commands."""
+    base_visual = base_mask & (
+        np.isin(super_classes, ("sensory", "visual_projection"))
+        | np.isin(cell_types, ("T4a", "T4b", "T4c", "T4d", "T5a", "T5b", "T5c", "T5d"))
+    )
+    base_commands = base_mask & (
+        np.isin(super_classes, ("descending", "motor"))
+        | (cell_classes == "wing_motor_neuron")
+        | np.char.startswith(cell_types, "DNg02_")
+    )
+    incoming = np.zeros(n_nodes, dtype=np.int64)
+    outgoing = np.zeros(n_nodes, dtype=np.int64)
+    incoming_mask = base_visual[edge_pre] & ~base_mask[edge_post]
+    np.add.at(incoming, edge_post[incoming_mask], edge_weights[incoming_mask])
+    outgoing_mask = ~base_mask[edge_pre] & base_commands[edge_post]
+    np.add.at(outgoing, edge_pre[outgoing_mask], edge_weights[outgoing_mask])
+    return np.minimum(incoming, outgoing)
+
+
 def mandatory_bfs_tree_edges(
     induced_keys: np.ndarray,
     edge_weights: np.ndarray,
@@ -539,6 +568,13 @@ def main():
     regions = strings(meta[region_col] if region_col else None, n_nodes)
     fafb_ids = strings(meta[fafb_col] if fafb_col else None, n_nodes)
 
+    # Score candidate neurons that bridge current sensory/visual inputs to
+    # existing descending/motor command neurons.
+    flight_bridge_score = flight_bridge_priority_scores(
+        n_nodes, pre_idx, post_idx, raw_w, base_mask,
+        cell_types, super_classes, cell_classes,
+    )
+
     # Preserve the existing network and deliberately retain key visual, descending,
     # and motor populations before filling the rest by connectivity to the current graph.
     forced = (
@@ -555,7 +591,8 @@ def main():
     # child. Within the same distance, prefer direct baseline touch, key visual/
     # motor populations, then weighted degree for deterministic expansion.
     rank_order = np.lexsort((
-        np.arange(n_nodes), -degree, -forced.astype(np.int8), -touch, tree_distance
+        np.arange(n_nodes), -degree, -forced.astype(np.int8),
+        -touch, -flight_bridge_score, tree_distance
     ))
     candidates = rank_order[(~base_mask[rank_order]) & eligible[rank_order]]
     selected_order = list(base_idx.tolist())
@@ -583,7 +620,10 @@ def main():
         edge_count = induced_count()
         print(f"Expanded to {len(selected_order):,} neurons / {edge_count:,} edges")
 
-    forced_count = int(np.count_nonzero(selected & forced))
+    forced_count = int(np.count_nonzero(selected & forced & ~base_mask))
+    forced_base_count = int(np.count_nonzero(base_mask & forced))
+    flight_bridge_candidates = int(np.count_nonzero((flight_bridge_score > 0) & eligible & ~base_mask))
+    flight_bridge_selected = int(np.count_nonzero((flight_bridge_score > 0) & selected & ~base_mask))
 
     if len(selected_order) < TARGET_NEURONS or edge_count < TARGET_EDGES:
         raise RuntimeError(
@@ -745,6 +785,9 @@ def main():
         "new_neurons": int(len(out_ids) - len(base_ids)),
         "new_edges_net": int(len(out_pre) - len(base_pre)),
         "forced_additions": forced_count,
+        "forced_baseline_preserved": forced_base_count,
+        "flight_bridge_candidates": flight_bridge_candidates,
+        "flight_bridge_selected": flight_bridge_selected,
         "source_neurons_available": int(n_nodes),
         "eligible_proofread_or_legacy_neurons": int(eligible.sum()),
         "selected_region_counts": {str(key): int(value) for key, value in pd.Series(out_regions).value_counts().items()},
@@ -753,7 +796,7 @@ def main():
         "eligible_induced_edges_before_edge_budget": int(edge_count),
         "all_original_neurons_preserved": True,
         "all_original_edges_preserved": True,
-        "selection": "immutable baseline + BFS-connected expansion; among equal attachment depths prefer direct baseline touch, T4/T5/DNg02/descending/motor labels, then weighted degree",
+        "selection": "immutable baseline + BFS-connected expansion; among equal attachment depths prefer balanced baseline sensory/visual-to-descending/motor bridge score, direct baseline touch, T4/T5/DNg02/descending/motor labels, then weighted degree",
         "license": "CC BY 4.0; cite the BANC project and FlyWire/Codex data sources",
     }
     print("Writing expanded NPZ")
