@@ -44,18 +44,30 @@ def download(url: str, path: Path) -> None:
         return
     print(f"Downloading {url}")
     request = urllib.request.Request(url, headers={"User-Agent": "DijitalSinekBeyni/1.0"})
-    with urllib.request.urlopen(request, timeout=300) as response, path.open("wb") as out:
-        total = 0
-        while True:
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            out.write(chunk)
-            total += len(chunk)
-            if total and total % (32 * 1024 * 1024) < 1024 * 1024:
-                print(f"  downloaded {total:,} bytes")
-    if path.stat().st_size == 0:
-        raise RuntimeError(f"Empty download: {url}")
+    temporary = path.with_suffix(path.suffix + ".part")
+    temporary.unlink(missing_ok=True)
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response, temporary.open("wb") as out:
+            expected = response.headers.get("Content-Length")
+            total = 0
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+                total += len(chunk)
+                if total and total % (32 * 1024 * 1024) < 1024 * 1024:
+                    print(f"  downloaded {total:,} bytes")
+        if total == 0:
+            raise RuntimeError(f"Empty download: {url}")
+        if expected is not None and total != int(expected):
+            raise RuntimeError(
+                f"Incomplete download for {url}: received {total:,} of {int(expected):,} bytes"
+            )
+        os.replace(temporary, path)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def sha256_file(path: Path) -> str:
@@ -246,6 +258,10 @@ def main():
         base_regions = np.asarray(z["region"]).astype(str)
         base_super = np.asarray(z["super_class"]).astype(str)
         base_classes = np.asarray(z["cell_class"]).astype(str)
+    if TARGET_NEURONS <= 0 or TARGET_EDGES <= 0:
+        raise RuntimeError("Expansion targets must be positive integers")
+    if TARGET_NEURONS < len(base_ids) or TARGET_EDGES < len(base_pre):
+        raise RuntimeError("Expansion targets cannot be lower than the immutable baseline")
     if len(base_pre) != len(base_post) or len(base_pre) != len(base_w):
         raise RuntimeError("Current graph edge arrays have inconsistent lengths")
     if len(np.unique(base_ids)) != len(base_ids) or np.any(base_ids == 0):

@@ -94,7 +94,7 @@ Run tests:
 python -m unittest discover -s tools -p "test_*.py"
 
 Run candidate validation:
-python tools/validate_banc_expansion.py --base current-subcircuit.npz --candidate banc-expanded-v888.npz --summary banc-expanded-v888-summary.json
+python tools/validate_banc_expansion.py --base banc-build-cache/current-subcircuit.npz --candidate banc-expanded-v888.npz --summary banc-expanded-v888-summary.json
 
 The QA tool is a gate, not a graph builder. A passing report does not by itself
 prove biological completeness or electrophysiological realism.
