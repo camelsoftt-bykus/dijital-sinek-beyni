@@ -9,6 +9,7 @@ from build_banc_expansion import (
     parse_proofread,
     nodes_connected_to_base,
     mandatory_bfs_tree_edges,
+    preserve_baseline_soma_coordinates,
 )
 
 
@@ -72,6 +73,19 @@ class BuilderGuardTests(unittest.TestCase):
             n_nodes,
         )
         self.assertEqual(keep.tolist(), [False, True, True, True])
+
+
+    def test_baseline_soma_coordinates_are_preserved_exactly(self):
+        candidate = np.full((4, 3), np.nan, dtype=np.float32)
+        baseline = np.asarray([[1.25, 2.5, 3.75], [4.5, 5.5, 6.5]], dtype=np.float32)
+        result = preserve_baseline_soma_coordinates(candidate, baseline)
+        np.testing.assert_array_equal(result[:2], baseline)
+        self.assertTrue(np.isnan(result[2:]).all())
+        self.assertTrue(np.isnan(candidate[:2]).all())
+
+    def test_invalid_baseline_soma_shape_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "shape"):
+            preserve_baseline_soma_coordinates(np.zeros((2, 3), dtype=np.float32), np.zeros((2, 2), dtype=np.float32))
 
     def test_bfs_tree_fails_if_parent_edge_is_missing(self):
         keys = np.asarray([0 * 4 + 2], dtype=np.int64)
