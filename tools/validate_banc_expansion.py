@@ -20,7 +20,7 @@ import numpy as np
 STRING_FIELDS = (
     "cell_type", "side", "fafb_id", "region", "super_class", "cell_class"
 )
-REQUIRED = ("root_id", "pre", "post", "w", *STRING_FIELDS, "soma_xyz")
+REQUIRED = ("root_id", "pre", "post", "w", *STRING_FIELDS)
 
 
 def load_graph(path: Path, label: str) -> dict[str, np.ndarray]:
@@ -32,6 +32,8 @@ def load_graph(path: Path, label: str) -> dict[str, np.ndarray]:
             if missing:
                 raise RuntimeError(f"{label}: missing arrays: {missing}")
             graph = {name: np.asarray(archive[name]) for name in REQUIRED}
+            graph["soma_xyz"] = (np.asarray(archive["soma_xyz"])
+                                 if "soma_xyz" in archive.files else None)
             if "meta" in archive.files:
                 raw = np.asarray(archive["meta"])
                 graph["meta"] = raw
@@ -75,12 +77,15 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
         arr = graph[name]
         if arr.ndim != 1 or len(arr) != n:
             raise RuntimeError(f"{label}: {name} length/shape does not match neurons")
-    xyz = graph["soma_xyz"]
-    if xyz.shape != (n, 3) or xyz.dtype.kind not in "fiu":
-        raise RuntimeError(f"{label}: soma_xyz must have shape (neurons, 3)")
-    if np.isinf(xyz).any():
-        raise RuntimeError(f"{label}: infinite soma coordinate found")
-    coord_rows = int(np.isfinite(xyz).all(axis=1).sum())
+    xyz = graph.get("soma_xyz")
+    if xyz is None:
+        coord_rows = 0
+    else:
+        if xyz.shape != (n, 3) or xyz.dtype.kind not in "fiu":
+            raise RuntimeError(f"{label}: soma_xyz must have shape (neurons, 3)")
+        if np.isinf(xyz).any():
+            raise RuntimeError(f"{label}: infinite soma coordinate found")
+        coord_rows = int(np.isfinite(xyz).all(axis=1).sum())
 
     return {
         "neurons": int(n),
@@ -173,7 +178,11 @@ def verify_base_preserved(base: dict[str, np.ndarray],
         "all_base_neurons_preserved_in_order": True,
         "all_base_directed_connections_preserved": True,
         "all_base_connection_weights_preserved_exactly": True,
-        "all_base_soma_coordinates_preserved_exactly": True,
+        "all_base_soma_coordinates_preserved_exactly": (
+            base_xyz is None or np.array_equal(
+                candidate_xyz[:len(base_xyz)], base_xyz, equal_nan=True
+            )
+        ),
         "base_neurons": int(len(base_ids)),
         "base_connections": int(len(bp)),
         "new_neurons_net": int(len(new_ids) - len(base_ids)),
