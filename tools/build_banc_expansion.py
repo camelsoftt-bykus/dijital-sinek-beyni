@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build a larger, reproducible BANC v888 subnetwork for Dijital Sinek Beyni.
 
+Execution trigger marker: 2026-12-25 isolated data-build preparation.
+
 Keeps every neuron/edge from the current application graph, then expands around
 that graph using the official BANC v888 metadata and v2 edge list. The result
 uses the same NPZ schema consumed by the browser worker.
