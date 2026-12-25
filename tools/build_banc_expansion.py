@@ -253,6 +253,8 @@ def main():
     }
 
     id_col = find_column(meta, ("banc_888_id", "root_888"))
+    source_audit["metadata_id_column"] = id_col
+    source_audit["metadata_null_or_zero_id_rows"] = int(meta[id_col].isna().sum())
     pre_col = find_column(edge_frame, ("pre", "pre_pt_root_id", "pre_root_id"))
     post_col = find_column(edge_frame, ("post", "post_pt_root_id", "post_root_id"))
     weight_col = find_column(edge_frame, ("count", "n", "syn_count", "weight"))
@@ -291,7 +293,12 @@ def main():
     base_mask[base_idx] = True
     proofread_col = find_column(meta, ("proofread",), required=False)
     if proofread_col:
-        eligible = parse_proofread(meta[proofread_col])
+        proofread_values = meta[proofread_col]
+        proofread_missing_count = int(proofread_values.isna().sum())
+        eligible = parse_proofread(proofread_values)
+        source_audit["proofread_true_rows"] = int(eligible.sum())
+        source_audit["proofread_false_rows"] = int(len(eligible) - eligible.sum() - proofread_missing_count)
+        source_audit["proofread_missing_rows"] = proofread_missing_count
     else:
         raise RuntimeError("BANC metadata has no proofread column; refusing an unverified expansion")
     eligible |= base_mask
@@ -536,6 +543,8 @@ def main():
         "forced_additions": forced_count,
         "source_neurons_available": int(n_nodes),
         "eligible_proofread_or_legacy_neurons": int(eligible.sum()),
+        "selected_region_counts": {str(key): int(value) for key, value in pd.Series(out_regions).value_counts().items()},
+        "selected_cell_type_counts_top_30": {str(key): int(value) for key, value in pd.Series(out_types).value_counts().head(30).items()},
         "source_edges_available": int(len(pre_idx)),
         "eligible_induced_edges_before_edge_budget": int(edge_count),
         "all_original_neurons_preserved": True,

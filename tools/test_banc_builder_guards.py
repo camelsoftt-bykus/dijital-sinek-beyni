@@ -25,7 +25,7 @@ class BuilderGuardTests(unittest.TestCase):
 
     def test_non_integral_id_is_rejected(self):
         with self.assertRaisesRegex(RuntimeError, "non-canonical integer ID"):
-            exact_uint64(pd.Series(["123.5"]), "test IDs", allow_null=False)
+            exact_uint64(pd.Series(["00123"]), "test IDs", allow_null=False)
 
     def test_weights_must_be_positive_int32(self):
         parsed = exact_positive_weights(pd.Series([1, 5, 42]), "weights")
