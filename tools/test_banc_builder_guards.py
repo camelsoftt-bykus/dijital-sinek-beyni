@@ -11,6 +11,7 @@ from build_banc_expansion import (
     mandatory_bfs_tree_edges,
     preserve_baseline_soma_coordinates,
     flight_bridge_priority_scores,
+    mandatory_flight_bridge_edges,
 )
 
 
@@ -27,6 +28,18 @@ class BuilderGuardTests(unittest.TestCase):
             np.asarray(["", "", "", "", ""], dtype=str),
         )
         self.assertEqual(scores.tolist(), [0, 0, 0, 5, 7])
+
+    def test_mandatory_flight_bridge_keeps_strongest_edges_on_both_sides(self):
+        base_mask = np.asarray([True, True, True, False, False])
+        base_visual = np.asarray([True, False, True, False, False])
+        base_commands = np.asarray([False, True, False, False, False])
+        edge_pre = np.asarray([0, 2, 0, 3, 3, 4], dtype=np.int32)
+        edge_post = np.asarray([3, 3, 4, 1, 1, 1], dtype=np.int32)
+        weights = np.asarray([4, 7, 9, 3, 8, 2], dtype=np.int64)
+        keep = mandatory_flight_bridge_edges(
+            edge_pre, edge_post, weights, base_mask, base_visual, base_commands
+        )
+        self.assertEqual(keep.tolist(), [False, True, False, False, True, False])
 
     def test_proofread_mask_is_mutable_for_legacy_union(self):
         parsed = parse_proofread(pd.Series(["true", "false", None], dtype="string"))
