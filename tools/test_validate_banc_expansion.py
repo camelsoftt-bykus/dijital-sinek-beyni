@@ -50,7 +50,8 @@ class ValidatorTests(unittest.TestCase):
             validate_structure(bad, "test")
 
     def test_weight_over_int32_is_rejected(self):
-        bad = graph([101, 202], [0], [1], [2**31])
+        bad = graph([101, 202], [0], [1], [1])
+        bad["w"] = np.asarray([2**31], dtype=np.int64)
         with self.assertRaisesRegex(RuntimeError, "positive int32"):
             validate_structure(bad, "test")
 
@@ -65,7 +66,7 @@ class ValidatorTests(unittest.TestCase):
             validate_structure(bad, "test")
 
     def test_new_neuron_disconnected_from_base_is_rejected(self):
-        bad = graph([101, 202, 303, 404], [0, 1], [1, 3], [4, 2])
+        bad = graph([101, 202, 303, 404], [0], [1], [4])
         with self.assertRaisesRegex(RuntimeError, "disconnected"):
             verify_new_neurons_reach_base(bad, 3)
 

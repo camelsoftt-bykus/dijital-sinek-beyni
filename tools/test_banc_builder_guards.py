@@ -3,7 +3,12 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from build_banc_expansion import (exact_uint64, exact_positive_weights, parse_proofread,\n                                  nodes_connected_to_base)
+from build_banc_expansion import (
+    exact_uint64,
+    exact_positive_weights,
+    parse_proofread,
+    nodes_connected_to_base,
+)
 
 
 class BuilderGuardTests(unittest.TestCase):
@@ -36,8 +41,8 @@ class BuilderGuardTests(unittest.TestCase):
             exact_uint64(pd.Series([float(2**63)]), "test IDs", allow_null=False)
 
     def test_non_integral_id_is_rejected(self):
-        with self.assertRaisesRegex(RuntimeError, "non-canonical integer ID"):
-            exact_uint64(pd.Series(["00123"]), "test IDs", allow_null=False)
+        with self.assertRaisesRegex(RuntimeError, "invalid integer ID"):
+            exact_uint64(pd.Series(["123.5"]), "test IDs", allow_null=False)
 
     def test_weights_must_be_positive_int32(self):
         parsed = exact_positive_weights(pd.Series([1, 5, 42]), "weights")
