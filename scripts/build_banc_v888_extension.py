@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a BANC v888 extension without changing existing neuron identities or edges.
 
-The output is a complete NPZ compatible with the browser's existing NPY parser.
+The output is a complete NPZ compatible with the browser's existing NPY parser.\nThe source snapshot is pinned to BANC materialization v888 and published v2 edges.
 Only BANC v888 rows absent from the current graph are candidates. Selection is
 restricted to proofread neurons with at least one >=5-synapse connection to an
 existing graph neuron, so every added neuron has a real, retained connection.
