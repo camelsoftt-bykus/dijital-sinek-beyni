@@ -130,12 +130,9 @@ def main() -> None:
         meta_df = meta_df[~meta_df["cell_type"].fillna("").astype(str).str.fullmatch(r"T[45][a-d]")]
     proof = truthy(meta_df.get("proofread", pd.Series(False, index=meta_df.index)))
     rough = truthy(meta_df.get("roughly_proofread", pd.Series(False, index=meta_df.index)))
-    meta_df = meta_df[proof | rough].copy()
-    meta_df["_proof_rank"] = truthy(meta_df.get("proofread", pd.Series(False, index=meta_df.index))).astype(np.int8)
-    rough = truthy(meta_df.get("roughly_proofread", pd.Series(False, index=meta_df.index)))
-    meta_df = meta_df[proof | rough].copy()
-    meta_df["_proof_rank"] = truthy(meta_df.get("proofread", pd.Series(False, index=meta_df.index))).astype(np.int8)
-
+    eligible = proof | rough
+    meta_df = meta_df.loc[eligible].copy()
+    meta_df["_proof_rank"] = proof[eligible].astype(np.int8)
     # Rank candidates by the number of real >=5-synapse contacts to the already
     # running graph. This ensures every selected neuron can join the live graph.
     touches_base = edges["pre"].isin(base_set) ^ edges["post"].isin(base_set)
