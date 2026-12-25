@@ -27,6 +27,36 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertEqual(int(parent[1]), 0)
         self.assertEqual(int(parent[2]), 1)
 
+    def test_weak_reachability_accepts_reverse_directed_edges(self):
+        # Reachability is an undirected QA property; stored edges remain directed.
+        connected, _, parent, distance = nodes_connected_to_base(
+            4,
+            np.asarray([1, 2, 3], dtype=np.int32),
+            np.asarray([0, 1, 2], dtype=np.int32),
+            np.asarray([True, False, False, False]),
+            np.asarray([], dtype=np.int32),
+            np.asarray([], dtype=np.int32),
+        )
+        self.assertEqual(connected.tolist(), [True, True, True, True])
+        self.assertEqual(distance.tolist(), [1, 2, 3, 4])
+        self.assertEqual(int(parent[1]), 0)
+        self.assertEqual(int(parent[3]), 2)
+
+    def test_multiple_baseline_neurons_are_independent_bfs_roots(self):
+        connected, _, parent, distance = nodes_connected_to_base(
+            5,
+            np.asarray([2, 3], dtype=np.int32),
+            np.asarray([0, 4], dtype=np.int32),
+            np.asarray([True, False, True, False, False]),
+            np.asarray([], dtype=np.int32),
+            np.asarray([], dtype=np.int32),
+        )
+        self.assertEqual(connected.tolist(), [True, True, True, True, True])
+        self.assertEqual(distance.tolist(), [1, 2, 1, 2, 3])
+        self.assertEqual(int(parent[1]), 0)
+        self.assertEqual(int(parent[3]), 2)
+        self.assertEqual(int(parent[4]), 3)
+
     def test_uint64_ids_preserve_values_above_float_exact_range(self):
         values = pd.Series([2**63 + 17, 2**63 + 29], dtype="uint64")
         parsed = exact_uint64(values, "test IDs", allow_null=False)
