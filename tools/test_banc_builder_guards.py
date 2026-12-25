@@ -61,9 +61,9 @@ class BuilderGuardTests(unittest.TestCase):
 
     def test_bfs_parent_edge_is_mandatory_and_uses_stronger_orientation(self):
         n_nodes = 5
-        edge_pre = np.asarray([0, 2, 3, 2], dtype=np.int32)
-        edge_post = np.asarray([1, 1, 4, 3], dtype=np.int32)
-        weights = np.asarray([8, 3, 5, 11], dtype=np.int64)
+        edge_pre = np.asarray([0, 1, 3, 2], dtype=np.int32)
+        edge_post = np.asarray([1, 0, 4, 3], dtype=np.int32)
+        weights = np.asarray([8, 11, 5, 11], dtype=np.int64)
         keys = edge_pre.astype(np.int64) * n_nodes + edge_post
         keep = mandatory_bfs_tree_edges(
             keys, weights,
@@ -71,7 +71,7 @@ class BuilderGuardTests(unittest.TestCase):
             np.asarray([0, 2, 3], dtype=np.int32),
             n_nodes,
         )
-        self.assertEqual(keep.tolist(), [True, False, True, True])
+        self.assertEqual(keep.tolist(), [False, True, True, True])
 
     def test_bfs_tree_fails_if_parent_edge_is_missing(self):
         keys = np.asarray([0 * 4 + 2], dtype=np.int64)
