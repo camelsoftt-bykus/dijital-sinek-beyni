@@ -248,10 +248,26 @@ def main():
 
     print("Reading current application graph")
     with np.load(base_path, allow_pickle=False) as z:
-        base_ids = np.asarray(z["root_id"], dtype=np.uint64)
-        base_pre = np.asarray(z["pre"], dtype=np.int64)
-        base_post = np.asarray(z["post"], dtype=np.int64)
-        base_w = np.asarray(z["w"], dtype=np.int64)
+        raw_base_ids = np.asarray(z["root_id"])
+        raw_base_pre = np.asarray(z["pre"])
+        raw_base_post = np.asarray(z["post"])
+        raw_base_w = np.asarray(z["w"])
+        if any(array.dtype.kind not in "iu" for array in (
+            raw_base_ids, raw_base_pre, raw_base_post, raw_base_w
+        )):
+            raise RuntimeError("Baseline IDs, edge indices, and weights must already be integer arrays")
+        if np.any(raw_base_ids <= 0):
+            raise RuntimeError("Baseline graph contains zero or negative neuron IDs")
+        if np.any(raw_base_w <= 0) or np.any(raw_base_w > np.iinfo(np.int32).max):
+            raise RuntimeError("Baseline weights are outside the positive int32 output range")
+        if np.any(raw_base_pre < 0) or np.any(raw_base_post < 0):
+            raise RuntimeError("Baseline graph contains negative edge indices")
+        if np.any(raw_base_pre >= len(raw_base_ids)) or np.any(raw_base_post >= len(raw_base_ids)):
+            raise RuntimeError("Baseline graph contains an out-of-range neuron index")
+        base_ids = raw_base_ids.astype(np.uint64, copy=False)
+        base_pre = raw_base_pre.astype(np.int64, copy=False)
+        base_post = raw_base_post.astype(np.int64, copy=False)
+        base_w = raw_base_w.astype(np.int64, copy=False)
         base_types = np.asarray(z["cell_type"]).astype(str)
         base_sides = np.asarray(z["side"]).astype(str)
         base_fafb = np.asarray(z["fafb_id"]).astype(str)
