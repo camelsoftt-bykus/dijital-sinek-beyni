@@ -37,9 +37,9 @@ loader, production deployment, or active dataset.
   counts, coordinate coverage, and per-region counts.
 - Keep only the chosen quality tier. If the proofread field is absent or its
   values cannot be parsed, stop rather than treating every row as eligible.
-- Preserve root_position_nm when present. If only voxel coordinates exist,
-  document and validate the exact voxel-to-nanometre transform; never infer
-  units from coordinate magnitudes.
+- Use root_position_nm only when its unit is explicit. If only voxel or
+  unit-ambiguous coordinates exist, leave soma coordinates missing until the
+  exact source transform is independently validated.
 - Keep missing soma coordinates as missing. Do not synthesize or scatter them.
 
 ## Graph selection and connection policy
@@ -51,9 +51,12 @@ loader, production deployment, or active dataset.
 - Preserve direction: (A, B) and (B, A) are distinct connections.
 - Do not treat an edge count as an individual synapse count. Store the source
   field semantics and threshold in the build manifest.
-- Select additions by verified connectivity to the existing graph and include
-  the complete paths needed to attach new populations. Do not select neurons
-  merely to hit a target count.
+- Select additions only from weakly connected components that contain at
+  least one baseline neuron. Connectivity is computed over proofread-eligible
+  source edges plus immutable baseline edges; disconnected components are
+  excluded before ranking or population forcing.
+- Do not select neurons merely to hit a target count. If connected eligible
+  populations cannot meet the target, stop and report the shortfall.
 - Require every new neuron to reach at least one baseline neuron in the
   undirected reachability check. Preserve directed edges for simulation.
 - Report weakly connected components, isolated neurons, new-neuron attachment,
@@ -84,7 +87,8 @@ A candidate is rejected unless all checks pass:
   edge-weight preservation, and connectivity validator.
 - tools/test_validate_banc_expansion.py: unit tests for graph QA failure cases.
 - tools/test_banc_builder_guards.py: tests for exact 64-bit IDs, proofread parsing,
-  positive integral weights, and int32 overflow rejection.
+  positive integral weights, int32 overflow rejection, and baseline-component filtering.
+- scipy is installed by the manual workflow for sparse weak-component analysis.
 
 Run tests:
 python -m unittest discover -s tools -p "test_*.py"
