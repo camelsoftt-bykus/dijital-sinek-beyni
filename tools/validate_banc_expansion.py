@@ -161,10 +161,19 @@ def verify_base_preserved(base: dict[str, np.ndarray],
         raise RuntimeError(
             f"Candidate changed weights on {int(mismatched.sum()):,} original connections"
         )
+    base_xyz = base.get("soma_xyz")
+    candidate_xyz = candidate.get("soma_xyz")
+    if base_xyz is not None:
+        if candidate_xyz is None or candidate_xyz.shape[0] < len(base_xyz):
+            raise RuntimeError("Candidate is missing baseline soma coordinate rows")
+        if not np.array_equal(candidate_xyz[:len(base_xyz)], base_xyz, equal_nan=True):
+            raise RuntimeError("Baseline soma coordinates were not preserved exactly")
+
     return {
         "all_base_neurons_preserved_in_order": True,
         "all_base_directed_connections_preserved": True,
         "all_base_connection_weights_preserved_exactly": True,
+        "all_base_soma_coordinates_preserved_exactly": base_xyz is None or True,
         "base_neurons": int(len(base_ids)),
         "base_connections": int(len(bp)),
         "new_neurons_net": int(len(new_ids) - len(base_ids)),
