@@ -71,6 +71,18 @@ jobs:
             banc-qa-report.json
           if-no-files-found: error
           retention-days: 14
+      - name: Create preview release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view banc-expanded-v888-165k-preview >/dev/null 2>&1; then
+            gh release create banc-expanded-v888-165k-preview \
+              --target "${GITHUB_SHA}" \
+              --title "BANC v888 165k neuron preview" \
+              --notes "Validated 165,000-neuron / 3,200,000-directed-connection preview. Not yet integrated into the live application." \
+              --prerelease
+          fi
+
       - name: Publish validated dataset to preview release
         env:
           GH_TOKEN: ${{ github.token }}
