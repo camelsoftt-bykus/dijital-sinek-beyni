@@ -114,7 +114,7 @@ def parse_proofread(series: pd.Series) -> np.ndarray:
     """Parse proofread flags explicitly; unknown strings must stop the build."""
     if pd.api.types.is_bool_dtype(series.dtype):
         return series.fillna(False).to_numpy(dtype=bool)
-    text = series.astype(str).str.strip().str.lower()
+    text = series.astype("string").fillna("").str.strip().str.lower()
     known_true = ("true", "t", "1", "1.0", "yes")
     known_false = ("false", "f", "0", "0.0", "no", "nan", "none", "")
     unknown = ~text.isin((*known_true, *known_false))
