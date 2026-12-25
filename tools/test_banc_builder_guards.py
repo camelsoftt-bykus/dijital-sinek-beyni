@@ -14,6 +14,12 @@ from build_banc_expansion import (
 
 
 class BuilderGuardTests(unittest.TestCase):
+    def test_proofread_mask_is_mutable_for_legacy_union(self):
+        parsed = parse_proofread(pd.Series(["true", "false", None], dtype="string"))
+        self.assertTrue(parsed.flags.writeable)
+        parsed |= np.asarray([False, True, True], dtype=bool)
+        self.assertEqual(parsed.tolist(), [True, True, True])
+
     def test_only_components_touching_baseline_are_eligible(self):
         base_mask = np.asarray([True, False, False, False, False])
         connected, _, parent, distance = nodes_connected_to_base(
