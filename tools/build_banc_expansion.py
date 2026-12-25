@@ -153,10 +153,10 @@ def main():
     meta = feather.read_table(meta_path).to_pandas()
     edge_frame = feather.read_table(edges_path).to_pandas()
 
-    id_col = find_column(meta, ("pt_root_id", "banc_888_id", "root_888", "root_id", "rootId"))
-    pre_col = find_column(edge_frame, ("pre_pt_root_id", "pre_root_id", "pre"))
-    post_col = find_column(edge_frame, ("post_pt_root_id", "post_root_id", "post"))
-    weight_col = find_column(edge_frame, ("n", "syn_count", "count", "weight"))
+    id_col = find_column(meta, ("banc_888_id", "root_888", "pt_root_id", "root_id", "rootId"))
+    pre_col = find_column(edge_frame, ("pre", "pre_pt_root_id", "pre_root_id"))
+    post_col = find_column(edge_frame, ("post", "post_pt_root_id", "post_root_id"))
+    weight_col = find_column(edge_frame, ("count", "n", "syn_count", "weight"))
 
     meta_ids = pd.to_numeric(meta[id_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
     valid_meta = meta_ids != 0
@@ -199,20 +199,27 @@ def main():
             proofread_text = proofread_values.astype(str).str.strip().str.lower()
             eligible = proofread_text.isin(("true", "t", "1", "1.0", "yes")).to_numpy().copy()
     else:
-        eligible = np.ones(len(meta_ids), dtype=bool)
+        raise RuntimeError("BANC metadata has no proofread column; refusing an unverified expansion")
     eligible |= base_mask
     print("Eligible proofread-or-legacy neurons: " + format(int(eligible.sum()), ","))
 
-    raw_pre = pd.to_numeric(edge_frame[pre_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
-    raw_post = pd.to_numeric(edge_frame[post_col], errors="coerce").fillna(0).to_numpy(dtype=np.uint64)
-    raw_w = pd.to_numeric(edge_frame[weight_col], errors="coerce").fillna(0).to_numpy(dtype=np.int64)
-    del edge_frame
+    numeric_pre = pd.to_numeric(edge_frame[pre_col], errors="coerce")
+    numeric_post = pd.to_numeric(edge_frame[post_col], errors="coerce")
+    numeric_weight = pd.to_numeric(edge_frame[weight_col], errors="coerce")
+    invalid_source_rows = numeric_pre.isna() | numeric_post.isna() | numeric_weight.isna() | (numeric_weight <= 0)
+    if bool(invalid_source_rows.any()):
+        raise RuntimeError(f"Source edge list contains {int(invalid_source_rows.sum()):,} invalid endpoint/weight rows")
+    raw_pre = numeric_pre.to_numpy(dtype=np.uint64)
+    raw_post = numeric_post.to_numpy(dtype=np.uint64)
+    raw_w = numeric_weight.to_numpy(dtype=np.int64)
+    del edge_frame, numeric_pre, numeric_post, numeric_weight
 
     pre_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_pre), dtype=np.int32, count=len(raw_pre))
     post_idx = np.fromiter((id_to_idx.get(int(x), -1) for x in raw_post), dtype=np.int32, count=len(raw_post))
-    valid_edges = (pre_idx >= 0) & (post_idx >= 0) & (raw_w > 0)
-    pre_idx, post_idx, raw_w = pre_idx[valid_edges], post_idx[valid_edges], raw_w[valid_edges]
-    del valid_edges, raw_pre, raw_post
+    missing_endpoint = (pre_idx < 0) | (post_idx < 0)
+    if np.any(missing_endpoint):
+        raise RuntimeError(f"{int(missing_endpoint.sum()):,} source edges reference IDs absent from v888 metadata")
+    del missing_endpoint, raw_pre, raw_post
     eligible_edges = eligible[pre_idx] & eligible[post_idx]
     pre_idx, post_idx, raw_w = pre_idx[eligible_edges], post_idx[eligible_edges], raw_w[eligible_edges]
     del eligible_edges
@@ -359,6 +366,20 @@ def main():
 
     order = np.lexsort((out_post, out_pre))
     out_pre, out_post, out_w = out_pre[order], out_post[order], out_w[order]
+
+    # Restore exact baseline weights even when the public source edge list has
+    # a different threshold/materialization. Missing baseline pairs were appended above.
+    if len(base_pre):
+        out_keys = out_pre.astype(np.int64) * len(selected_indices) + out_post.astype(np.int64)
+        base_out_pre = remap[bpre].astype(np.int64)
+        base_out_post = remap[bpost].astype(np.int64)
+        base_out_keys = base_out_pre * len(selected_indices) + base_out_post
+        lookup_order = np.argsort(out_keys, kind="stable")
+        sorted_out_keys = out_keys[lookup_order]
+        base_positions = np.searchsorted(sorted_out_keys, base_out_keys)
+        if np.any(base_positions >= len(sorted_out_keys)) or np.any(sorted_out_keys[base_positions] != base_out_keys):
+            raise RuntimeError("Could not locate every baseline edge after output sorting")
+        out_w[lookup_order[base_positions]] = base_w.astype(np.int32)
 
     selected_meta = meta.iloc[selected_indices]
     out_types = cell_types[selected_indices]
