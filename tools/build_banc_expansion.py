@@ -481,7 +481,6 @@ def main():
         selected[chunk] = True
         selected_order.extend(chunk.tolist())
 
-    forced_count = int(np.count_nonzero(selected & forced))
     edge_count = induced_count()
     while edge_count < TARGET_EDGES and len(candidates):
         take = min(ADD_BATCH, len(candidates))
@@ -491,6 +490,8 @@ def main():
         selected_order.extend(chunk.tolist())
         edge_count = induced_count()
         print(f"Expanded to {len(selected_order):,} neurons / {edge_count:,} edges")
+
+    forced_count = int(np.count_nonzero(selected & forced))
 
     if len(selected_order) < TARGET_NEURONS or edge_count < TARGET_EDGES:
         raise RuntimeError(
