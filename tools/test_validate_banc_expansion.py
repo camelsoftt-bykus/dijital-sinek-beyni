@@ -102,8 +102,16 @@ class ValidatorTests(unittest.TestCase):
     def test_weight_over_int32_is_rejected(self):
         bad = graph([101, 202], [0], [1], [1])
         bad["w"] = np.asarray([2**31], dtype=np.int64)
-        with self.assertRaisesRegex(RuntimeError, "positive int32"):
+        with self.assertRaisesRegex(RuntimeError, "fit int32"):
             validate_structure(bad, "test")
+
+    def test_signed_baseline_weights_are_valid_and_preserved(self):
+        base = graph([101, 202, 303], [0, 1], [1, 2], [-4, 0])
+        candidate = graph([101, 202, 303, 404], [0, 1, 2], [1, 2, 3], [-4, 0, 2])
+        stats = validate_structure(candidate, "signed")
+        self.assertTrue(stats["integer_weights_in_int32_range"])
+        result = verify_base_preserved(base, candidate)
+        self.assertTrue(result["all_base_connection_weights_preserved_exactly"])
 
     def test_duplicate_neuron_id_is_rejected(self):
         bad = graph([101, 202, 202, 404], [0], [1], [1])
