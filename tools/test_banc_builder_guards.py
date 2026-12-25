@@ -3,10 +3,22 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from build_banc_expansion import exact_uint64, exact_positive_weights, parse_proofread
+from build_banc_expansion import (exact_uint64, exact_positive_weights, parse_proofread,\n                                  nodes_connected_to_base)
 
 
 class BuilderGuardTests(unittest.TestCase):
+    def test_only_components_touching_baseline_are_eligible(self):
+        base_mask = np.asarray([True, False, False, False, False])
+        connected, _ = nodes_connected_to_base(
+            5,
+            np.asarray([0, 1, 3], dtype=np.int32),
+            np.asarray([1, 2, 4], dtype=np.int32),
+            base_mask,
+            np.asarray([], dtype=np.int32),
+            np.asarray([], dtype=np.int32),
+        )
+        self.assertEqual(connected.tolist(), [True, True, True, False, False])
+
     def test_uint64_ids_preserve_values_above_float_exact_range(self):
         values = pd.Series([2**63 + 17, 2**63 + 29], dtype="uint64")
         parsed = exact_uint64(values, "test IDs", allow_null=False)

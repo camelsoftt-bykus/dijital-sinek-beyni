@@ -124,6 +124,33 @@ def parse_proofread(series: pd.Series) -> np.ndarray:
     return text.isin(known_true).to_numpy(dtype=bool)
 
 
+def nodes_connected_to_base(
+    n_nodes: int,
+    edge_pre: np.ndarray,
+    edge_post: np.ndarray,
+    base_mask: np.ndarray,
+    base_pre: np.ndarray,
+    base_post: np.ndarray,
+) -> tuple[np.ndarray, int]:
+    """Return nodes in weak components containing at least one baseline neuron."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    graph_pre = np.concatenate((edge_pre, base_pre)).astype(np.int32, copy=False)
+    graph_post = np.concatenate((edge_post, base_post)).astype(np.int32, copy=False)
+    adjacency = coo_matrix(
+        (np.ones(len(graph_pre), dtype=np.uint8), (graph_pre, graph_post)),
+        shape=(n_nodes, n_nodes),
+    )
+    component_count, labels = connected_components(
+        adjacency, directed=False, return_labels=True
+    )
+    if not np.any(base_mask):
+        raise RuntimeError("No baseline neuron is present in the source graph")
+    base_components = np.unique(labels[base_mask])
+    return np.isin(labels, base_components), int(component_count)
+
+
 def find_column(frame: pd.DataFrame, candidates: tuple[str, ...], required=True):
     for name in candidates:
         if name in frame.columns:
@@ -330,6 +357,15 @@ def main():
     del eligible_edges
 
     n_nodes = len(meta_ids)
+    connected_to_base, weak_component_count = nodes_connected_to_base(
+        n_nodes, pre_idx, post_idx, base_mask,
+        base_idx[base_pre], base_idx[base_post],
+    )
+    eligible &= connected_to_base
+    eligible |= base_mask
+    source_audit["weak_components_in_eligible_graph"] = weak_component_count
+    source_audit["neurons_in_components_reaching_baseline"] = int(connected_to_base.sum())
+
     touch = np.zeros(n_nodes, dtype=np.float64)
     degree = np.zeros(n_nodes, dtype=np.float64)
     np.add.at(degree, pre_idx, raw_w)
