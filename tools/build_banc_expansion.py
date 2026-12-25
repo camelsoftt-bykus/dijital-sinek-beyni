@@ -128,7 +128,7 @@ def exact_positive_weights(series: pd.Series, label: str) -> np.ndarray:
 def parse_proofread(series: pd.Series) -> np.ndarray:
     """Parse proofread flags explicitly; unknown strings must stop the build."""
     if pd.api.types.is_bool_dtype(series.dtype):
-        return series.fillna(False).to_numpy(dtype=bool)
+        return series.fillna(False).to_numpy(dtype=bool, copy=True)
     text = series.astype("string").fillna("").str.strip().str.lower()
     known_true = ("true", "t", "1", "1.0", "yes")
     known_false = ("false", "f", "0", "0.0", "no", "nan", "none", "")
@@ -136,7 +136,7 @@ def parse_proofread(series: pd.Series) -> np.ndarray:
     if bool(unknown.any()):
         examples = text[unknown].value_counts().head(10).to_dict()
         raise RuntimeError(f"Unrecognized proofread values: {examples}")
-    return text.isin(known_true).to_numpy(dtype=bool)
+    return text.isin(known_true).to_numpy(dtype=bool, copy=True)
 
 
 def nodes_connected_to_base(
