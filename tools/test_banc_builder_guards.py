@@ -14,7 +14,7 @@ from build_banc_expansion import (
 class BuilderGuardTests(unittest.TestCase):
     def test_only_components_touching_baseline_are_eligible(self):
         base_mask = np.asarray([True, False, False, False, False])
-        connected, _ = nodes_connected_to_base(
+        connected, _, parent, distance = nodes_connected_to_base(
             5,
             np.asarray([0, 1, 3], dtype=np.int32),
             np.asarray([1, 2, 4], dtype=np.int32),
@@ -23,6 +23,9 @@ class BuilderGuardTests(unittest.TestCase):
             np.asarray([], dtype=np.int32),
         )
         self.assertEqual(connected.tolist(), [True, True, True, False, False])
+        self.assertEqual(distance.tolist(), [1, 2, 3, -1, -1])
+        self.assertEqual(int(parent[1]), 0)
+        self.assertEqual(int(parent[2]), 1)
 
     def test_uint64_ids_preserve_values_above_float_exact_range(self):
         values = pd.Series([2**63 + 17, 2**63 + 29], dtype="uint64")

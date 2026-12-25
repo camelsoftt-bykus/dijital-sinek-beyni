@@ -144,24 +144,42 @@ def nodes_connected_to_base(
     base_mask: np.ndarray,
     base_pre: np.ndarray,
     base_post: np.ndarray,
-) -> tuple[np.ndarray, int]:
-    """Return nodes in weak components containing at least one baseline neuron."""
+) -> tuple[np.ndarray, int, np.ndarray, np.ndarray]:
+    """Return baseline-reachable nodes plus a multi-source BFS attachment tree."""
     from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
+    from scipy.sparse.csgraph import breadth_first_order, connected_components
 
-    graph_pre = np.concatenate((edge_pre, base_pre)).astype(np.int32, copy=False)
-    graph_post = np.concatenate((edge_post, base_post)).astype(np.int32, copy=False)
+    roots = np.flatnonzero(base_mask).astype(np.int32)
+    if not len(roots):
+        raise RuntimeError("No baseline neuron is present in the source graph")
+
+    graph_pre = np.concatenate((
+        edge_pre, base_pre, np.full(len(roots), n_nodes, dtype=np.int32)
+    )).astype(np.int32, copy=False)
+    graph_post = np.concatenate((edge_post, base_post, roots)).astype(np.int32, copy=False)
     adjacency = coo_matrix(
         (np.ones(len(graph_pre), dtype=np.uint8), (graph_pre, graph_post)),
-        shape=(n_nodes, n_nodes),
-    )
+        shape=(n_nodes + 1, n_nodes + 1),
+    ).tocsr()
     component_count, labels = connected_components(
         adjacency, directed=False, return_labels=True
     )
-    if not np.any(base_mask):
-        raise RuntimeError("No baseline neuron is present in the source graph")
-    base_components = np.unique(labels[base_mask])
-    return np.isin(labels, base_components), int(component_count)
+    connected = labels[:n_nodes] == labels[n_nodes]
+
+    # A virtual super-root connects all legacy neurons, so BFS is multi-source.
+    # Sorting additions by this distance guarantees every selected neuron has
+    # its attachment parent selected before it.
+    order, predecessor = breadth_first_order(
+        adjacency, i_start=n_nodes, directed=False, return_predecessors=True
+    )
+    distance = np.full(n_nodes + 1, -1, dtype=np.int32)
+    distance[n_nodes] = 0
+    for node in order[1:]:
+        parent = int(predecessor[node])
+        if parent < 0:
+            raise RuntimeError("BFS attachment tree contains an unreachable predecessor")
+        distance[node] = distance[parent] + 1
+    return connected, int(component_count), predecessor[:n_nodes], distance[:n_nodes]
 
 
 def find_column(frame: pd.DataFrame, candidates: tuple[str, ...], required=True):
@@ -397,7 +415,7 @@ def main():
     del eligible_edges
 
     n_nodes = len(meta_ids)
-    connected_to_base, weak_component_count = nodes_connected_to_base(
+    connected_to_base, weak_component_count, tree_parent, tree_distance = nodes_connected_to_base(
         n_nodes, pre_idx, post_idx, base_mask,
         base_idx[base_pre], base_idx[base_post],
     )
@@ -440,13 +458,14 @@ def main():
     )
     selected = base_mask.copy()
     forced &= eligible
-    selected |= forced
-    forced_count = int(np.count_nonzero(selected & ~base_mask))
 
-    # Directly connected proofread neurons are ranked first; total weighted degree
-    # is a deterministic secondary signal for expanding the circuit.
-    rank_order = np.lexsort((np.arange(n_nodes), -degree, -touch))
-    candidates = rank_order[(~selected[rank_order]) & eligible[rank_order]]
+    # Distance is the primary key: a BFS parent is always selected before its
+    # child. Within the same distance, prefer direct baseline touch, key visual/
+    # motor populations, then weighted degree for deterministic expansion.
+    rank_order = np.lexsort((
+        np.arange(n_nodes), -degree, -forced.astype(np.int8), -touch, tree_distance
+    ))
+    candidates = rank_order[(~base_mask[rank_order]) & eligible[rank_order]]
     selected_order = list(base_idx.tolist())
     selected_order.extend(np.flatnonzero(selected & ~base_mask).tolist())
 
@@ -462,6 +481,7 @@ def main():
         selected[chunk] = True
         selected_order.extend(chunk.tolist())
 
+    forced_count = int(np.count_nonzero(selected & forced))
     edge_count = induced_count()
     while edge_count < TARGET_EDGES and len(candidates):
         take = min(ADD_BATCH, len(candidates))
@@ -498,6 +518,36 @@ def main():
     best_direct = np.zeros(n_nodes, dtype=np.int64)
     np.maximum.at(best_direct, new_endpoint[direct_new], iw[direct_new])
     mandatory_bridge = direct_new & (iw == best_direct[new_endpoint])
+
+    # Keep one real directed source edge for every BFS parent-child relation.
+    # Without this spanning tree, strongest-edge pruning could strand a selected
+    # neuron even though it was reachable in the complete source graph.
+    tree_nodes = selected_indices[~base_mask[selected_indices]].astype(np.int64)
+    tree_parents = tree_parent[tree_nodes].astype(np.int64)
+    if np.any(tree_parents < 0) or np.any(tree_parents >= n_nodes):
+        raise RuntimeError("A selected new neuron has no valid baseline attachment path")
+    if np.any(~selected[tree_parents]):
+        raise RuntimeError("A selected neuron's BFS parent was not selected before it")
+    source_order = np.argsort(induced_keys, kind="stable")
+    sorted_source_keys = induced_keys[source_order]
+    forward_keys = tree_nodes * n_nodes + tree_parents
+    reverse_keys = tree_parents * n_nodes + tree_nodes
+    forward_pos = np.searchsorted(sorted_source_keys, forward_keys)
+    reverse_pos = np.searchsorted(sorted_source_keys, reverse_keys)
+    has_forward = forward_pos < len(sorted_source_keys)
+    has_reverse = reverse_pos < len(sorted_source_keys)
+    has_forward[has_forward] &= sorted_source_keys[forward_pos[has_forward]] == forward_keys[has_forward]
+    has_reverse[has_reverse] &= sorted_source_keys[reverse_pos[has_reverse]] == reverse_keys[has_reverse]
+    if np.any(~(has_forward | has_reverse)):
+        raise RuntimeError("A BFS attachment relation has no matching directed source edge")
+    forward_weight = np.zeros(len(tree_nodes), dtype=np.int64)
+    reverse_weight = np.zeros(len(tree_nodes), dtype=np.int64)
+    forward_weight[has_forward] = iw[source_order[forward_pos[has_forward]]]
+    reverse_weight[has_reverse] = iw[source_order[reverse_pos[has_reverse]]]
+    choose_forward = has_forward & (~has_reverse | (forward_weight >= reverse_weight))
+    tree_edge_keys = np.where(choose_forward, forward_keys, reverse_keys)
+    mandatory_tree = np.isin(induced_keys, tree_edge_keys, assume_unique=False)
+
     dng_pre = np.char.startswith(cell_types[ipre], "DNg02_")
     wing_post = (
         (regions[ipost] == "ventral_nerve_cord")
@@ -505,7 +555,7 @@ def main():
         & (cell_classes[ipost] == "wing_motor_neuron")
     )
     critical_dng_wing = dng_pre & wing_post
-    keep = source_base_mask | mandatory_bridge | critical_dng_wing
+    keep = source_base_mask | mandatory_bridge | mandatory_tree | critical_dng_wing
 
     full_keys = pre_idx.astype(np.int64) * n_nodes + post_idx.astype(np.int64)
     missing = ~np.isin(base_keys, full_keys, assume_unique=False)
@@ -627,7 +677,7 @@ def main():
         "eligible_induced_edges_before_edge_budget": int(edge_count),
         "all_original_neurons_preserved": True,
         "all_original_edges_preserved": True,
-        "selection": "existing graph + T4/T5, DNg02, descending and motor populations + highest weighted connectivity to existing graph",
+        "selection": "immutable baseline + BFS-connected expansion; among equal attachment depths prefer direct baseline touch, T4/T5/DNg02/descending/motor labels, then weighted degree",
         "license": "CC BY 4.0; cite the BANC project and FlyWire/Codex data sources",
     }
     print("Writing expanded NPZ")
