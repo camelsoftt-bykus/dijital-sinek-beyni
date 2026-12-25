@@ -124,7 +124,14 @@ def main() -> None:
         raise RuntimeError("BANC metadata lacks super_class")
     excluded = {"glia", "trachea", "not_a_neuron"}
     meta_df = meta_df[~meta_df["super_class"].fillna("").astype(str).str.lower().isin(excluded)]
-    # T4/T5 are already governed by the separately versioned FAFB v783 catalog.\n    # Keep that source population unchanged so its ID/type/side validation remains exact.\n    if "cell_type" in meta_df:\n        meta_df = meta_df[~meta_df["cell_type"].fillna("").astype(str).str.fullmatch(r"T[45][a-d]")]\n    proof = truthy(meta_df.get("proofread", pd.Series(False, index=meta_df.index)))
+    # T4/T5 are already governed by the separately versioned FAFB v783 catalog.
+    # Keep that source population unchanged so its ID/type/side validation remains exact.
+    if "cell_type" in meta_df:
+        meta_df = meta_df[~meta_df["cell_type"].fillna("").astype(str).str.fullmatch(r"T[45][a-d]")]
+    proof = truthy(meta_df.get("proofread", pd.Series(False, index=meta_df.index)))
+    rough = truthy(meta_df.get("roughly_proofread", pd.Series(False, index=meta_df.index)))
+    meta_df = meta_df[proof | rough].copy()
+    meta_df["_proof_rank"] = truthy(meta_df.get("proofread", pd.Series(False, index=meta_df.index))).astype(np.int8)
     rough = truthy(meta_df.get("roughly_proofread", pd.Series(False, index=meta_df.index)))
     meta_df = meta_df[proof | rough].copy()
     meta_df["_proof_rank"] = truthy(meta_df.get("proofread", pd.Series(False, index=meta_df.index))).astype(np.int8)
