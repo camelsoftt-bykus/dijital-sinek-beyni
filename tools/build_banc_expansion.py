@@ -70,7 +70,11 @@ def exact_uint64(series: pd.Series, label: str, allow_null: bool) -> np.ndarray:
     """Parse IDs without float-rounding large 64-bit root identifiers."""
     values = []
     for row, value in enumerate(series.tolist()):
-        if value is None or (isinstance(value, (float, np.floating)) and np.isnan(value)):
+        try:
+            is_missing = bool(pd.isna(value))
+        except (TypeError, ValueError):
+            is_missing = False
+        if is_missing:
             if allow_null:
                 values.append(0)
                 continue
@@ -96,7 +100,7 @@ def exact_uint64(series: pd.Series, label: str, allow_null: bool) -> np.ndarray:
 
 def exact_positive_weights(series: pd.Series, label: str) -> np.ndarray:
     """Require positive integral weights representable by the browser's int32 schema."""
-    values = pd.to_numeric(series, errors="coerce").to_numpy(dtype=np.float64)
+    values = pd.to_numeric(series, errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
     if not np.all(np.isfinite(values)):
         raise RuntimeError(f"{label}: null or non-numeric weights found")
     if np.any(values <= 0) or np.any(values != np.floor(values)):
@@ -104,6 +108,20 @@ def exact_positive_weights(series: pd.Series, label: str) -> np.ndarray:
     if np.any(values > np.iinfo(np.int32).max):
         raise RuntimeError(f"{label}: weight exceeds the output int32 limit")
     return values.astype(np.int64)
+
+
+def parse_proofread(series: pd.Series) -> np.ndarray:
+    """Parse proofread flags explicitly; unknown strings must stop the build."""
+    if pd.api.types.is_bool_dtype(series.dtype):
+        return series.fillna(False).to_numpy(dtype=bool)
+    text = series.astype(str).str.strip().str.lower()
+    known_true = ("true", "t", "1", "1.0", "yes")
+    known_false = ("false", "f", "0", "0.0", "no", "nan", "none", "")
+    unknown = ~text.isin((*known_true, *known_false))
+    if bool(unknown.any()):
+        examples = text[unknown].value_counts().head(10).to_dict()
+        raise RuntimeError(f"Unrecognized proofread values: {examples}")
+    return text.isin(known_true).to_numpy(dtype=bool)
 
 
 def find_column(frame: pd.DataFrame, candidates: tuple[str, ...], required=True):
@@ -123,7 +141,11 @@ def strings(series: pd.Series | None, length: int, default="") -> np.ndarray:
         return np.full(length, default, dtype=str)
     values = []
     for value in series.tolist():
-        if value is None or (isinstance(value, float) and np.isnan(value)):
+        try:
+            is_missing = bool(pd.isna(value))
+        except (TypeError, ValueError):
+            is_missing = False
+        if is_missing:
             values.append(default)
         else:
             values.append(str(value))
@@ -138,9 +160,11 @@ def soma_coordinates(meta: pd.DataFrame, length: int) -> np.ndarray:
         return result
     voxel_space = column != "root_position_nm"
     for i, value in enumerate(meta[column].tolist()):
-        if value is None:
-            continue
-        if isinstance(value, (float, np.floating)) and np.isnan(value):
+        try:
+            is_missing = bool(pd.isna(value))
+        except (TypeError, ValueError):
+            is_missing = False
+        if is_missing:
             continue
         if isinstance(value, dict):
             parts = [value.get(k) for k in ("x", "y", "z")]
@@ -212,8 +236,9 @@ def main():
     edge_table = feather.read_table(edges_path)
     meta_schema = {field.name: str(field.type) for field in meta_table.schema}
     edge_schema = {field.name: str(field.type) for field in edge_table.schema}
-    meta = meta_table.to_pandas()
-    edge_frame = edge_table.to_pandas()
+    # Arrow-backed nullable columns preserve uint64 IDs without float64 rounding.
+    meta = meta_table.to_pandas(types_mapper=pd.ArrowDtype)
+    edge_frame = edge_table.to_pandas(types_mapper=pd.ArrowDtype)
     source_audit = {
         "metadata_url": META_URL,
         "edge_list_url": EDGES_URL,
@@ -266,18 +291,7 @@ def main():
     base_mask[base_idx] = True
     proofread_col = find_column(meta, ("proofread",), required=False)
     if proofread_col:
-        proofread_values = meta[proofread_col]
-        if pd.api.types.is_bool_dtype(proofread_values.dtype):
-            eligible = proofread_values.fillna(False).to_numpy(dtype=bool).copy()
-        else:
-            proofread_text = proofread_values.astype(str).str.strip().str.lower()
-            known_true = ("true", "t", "1", "1.0", "yes")
-            known_false = ("false", "f", "0", "0.0", "no", "nan", "none", "")
-            unknown = ~proofread_text.isin((*known_true, *known_false))
-            if bool(unknown.any()):
-                examples = proofread_text[unknown].value_counts().head(10).to_dict()
-                raise RuntimeError(f"Unrecognized proofread values: {examples}")
-            eligible = proofread_text.isin(known_true).to_numpy().copy()
+        eligible = parse_proofread(meta[proofread_col])
     else:
         raise RuntimeError("BANC metadata has no proofread column; refusing an unverified expansion")
     eligible |= base_mask

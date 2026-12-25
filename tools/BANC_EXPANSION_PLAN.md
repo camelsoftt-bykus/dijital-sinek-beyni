@@ -46,9 +46,8 @@ loader, production deployment, or active dataset.
 
 - Retain every baseline neuron and every baseline directed connection with its
   original integer weight.
-- Deduplicate only identical ordered (pre, post) pairs within the same
-  dataset version. Sum duplicate rows only when they are confirmed partitions
-  of the same pair; otherwise stop and inspect.
+- Require unique ordered (pre, post) pairs in the published v2 simple edge list.
+  The builder rejects duplicates rather than summing them without proof.
 - Preserve direction: (A, B) and (B, A) are distinct connections.
 - Do not treat an edge count as an individual synapse count. Store the source
   field semantics and threshold in the build manifest.
@@ -83,10 +82,12 @@ A candidate is rejected unless all checks pass:
 
 - tools/validate_banc_expansion.py: non-mutating structural, identity,
   edge-weight preservation, and connectivity validator.
-- tools/test_validate_banc_expansion.py: unit tests for failure cases.
+- tools/test_validate_banc_expansion.py: unit tests for graph QA failure cases.
+- tools/test_banc_builder_guards.py: tests for exact 64-bit IDs, proofread parsing,
+  positive integral weights, and int32 overflow rejection.
 
 Run tests:
-python -m unittest discover -s tools -p "test_validate_banc_expansion.py"
+python -m unittest discover -s tools -p "test_*.py"
 
 Run candidate validation:
 python tools/validate_banc_expansion.py --base current-subcircuit.npz --candidate banc-expanded-v888.npz --summary banc-expanded-v888-summary.json

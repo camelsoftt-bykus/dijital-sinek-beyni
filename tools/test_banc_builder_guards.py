@@ -1,0 +1,54 @@
+"""Unit tests for strict BANC source parsing guards."""
+import unittest
+import numpy as np
+import pandas as pd
+
+from build_banc_expansion import exact_uint64, exact_positive_weights, parse_proofread
+
+
+class BuilderGuardTests(unittest.TestCase):
+    def test_uint64_ids_preserve_values_above_float_exact_range(self):
+        values = pd.Series([2**63 + 17, 2**63 + 29], dtype="uint64")
+        parsed = exact_uint64(values, "test IDs", allow_null=False)
+        self.assertEqual(int(parsed[0]), 2**63 + 17)
+        self.assertEqual(int(parsed[1]), 2**63 + 29)
+
+    def test_nullable_arrow_style_ids_keep_exact_values(self):
+        values = pd.Series([2**63 + 17, pd.NA], dtype="UInt64")
+        parsed = exact_uint64(values, "test IDs", allow_null=True)
+        self.assertEqual(int(parsed[0]), 2**63 + 17)
+        self.assertEqual(int(parsed[1]), 0)
+
+    def test_unsafe_float_id_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "unsafe/non-integral floating ID"):
+            exact_uint64(pd.Series([float(2**63)]), "test IDs", allow_null=False)
+
+    def test_non_integral_id_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "non-canonical integer ID"):
+            exact_uint64(pd.Series(["123.5"]), "test IDs", allow_null=False)
+
+    def test_weights_must_be_positive_int32(self):
+        parsed = exact_positive_weights(pd.Series([1, 5, 42]), "weights")
+        self.assertEqual(parsed.tolist(), [1, 5, 42])
+
+    def test_zero_or_fractional_weights_are_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "positive whole numbers"):
+            exact_positive_weights(pd.Series([1, 0, 2]), "weights")
+        with self.assertRaisesRegex(RuntimeError, "positive whole numbers"):
+            exact_positive_weights(pd.Series([1, 2.5]), "weights")
+
+    def test_overflowing_weight_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "int32 limit"):
+            exact_positive_weights(pd.Series([2**31]), "weights")
+
+    def test_unknown_proofread_value_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "Unrecognized proofread"):
+            parse_proofread(pd.Series(["true", "maybe", "false"]))
+
+    def test_known_proofread_values_are_parsed(self):
+        parsed = parse_proofread(pd.Series(["true", "yes", "1", "false", "no", None]))
+        self.assertEqual(parsed.tolist(), [True, True, True, False, False, False])
+
+
+if __name__ == "__main__":
+    unittest.main()
