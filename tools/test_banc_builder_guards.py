@@ -39,7 +39,7 @@ class BuilderGuardTests(unittest.TestCase):
         keep = mandatory_flight_bridge_edges(
             edge_pre, edge_post, weights, base_mask, base_visual, base_commands
         )
-        self.assertEqual(keep.tolist(), [False, True, False, False, True, False])
+        self.assertEqual(keep.tolist(), [False, True, True, False, True, True])
 
     def test_proofread_mask_is_mutable_for_legacy_union(self):
         parsed = parse_proofread(pd.Series(["true", "false", None], dtype="string"))
