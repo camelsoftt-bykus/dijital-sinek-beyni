@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -275,6 +276,7 @@ def main():
         "metadata_sha256": sha256_file(meta_path),
         "edge_list_sha256": sha256_file(edges_path),
         "metadata_rows": int(len(meta)),
+        "build_timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "edge_rows": int(len(edge_frame)),
         "metadata_columns": meta_schema,
         "edge_columns": edge_schema,
@@ -288,7 +290,7 @@ def main():
     weight_col = find_column(edge_frame, ("count", "n", "syn_count", "weight"))
 
     meta_ids = exact_uint64(meta[id_col], f"metadata {id_col}", allow_null=True)
-    source_audit["metadata_zero_id_rows"] = int(np.count_nonzero(meta_ids == 0))
+    source_audit["metadata_zero_id_rows"] = int(np.count_nonzero(meta_ids == 0) - source_audit["metadata_null_id_rows"])
     valid_meta = meta_ids != 0
     meta = meta.loc[valid_meta].copy().reset_index(drop=True)
     meta_ids = meta_ids[valid_meta]

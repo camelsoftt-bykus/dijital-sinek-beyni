@@ -28,6 +28,14 @@ jobs:
       - name: Build expanded graph from BANC v888
         run: python tools/build_banc_expansion.py
 
+      - name: Validate candidate against immutable baseline
+        run: >-
+          python tools/validate_banc_expansion.py
+          --base banc-build-cache/current-subcircuit.npz
+          --candidate banc-expanded-v888.npz
+          --summary banc-expanded-v888-summary.json
+          --report banc-qa-report.json
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -36,6 +44,7 @@ jobs:
             banc-expanded-v888.npz
             banc-expanded-v888-summary.json
             banc-expanded-v888.part*
+            banc-qa-report.json
           if-no-files-found: error
           retention-days: 14
 
@@ -57,5 +66,6 @@ jobs:
           files: |
             banc-expanded-v888.npz
             banc-expanded-v888-summary.json
+            banc-qa-report.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
