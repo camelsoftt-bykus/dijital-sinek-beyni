@@ -6,8 +6,8 @@ import json
 import tempfile
 from pathlib import Path
 
-from validate_banc_expansion import (validate_structure, verify_base_preserved,
-                                     verify_new_neurons_reach_base)
+from validate_banc_expansion import (read_summary, validate_structure,
+                                     verify_base_preserved, verify_new_neurons_reach_base)
 
 
 def graph(ids, pre, post, weights):
