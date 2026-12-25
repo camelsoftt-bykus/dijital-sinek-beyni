@@ -274,6 +274,12 @@ def main():
         base_regions = np.asarray(z["region"]).astype(str)
         base_super = np.asarray(z["super_class"]).astype(str)
         base_classes = np.asarray(z["cell_class"]).astype(str)
+    for field_name, field_values in (
+        ("cell_type", base_types), ("side", base_sides), ("fafb_id", base_fafb),
+        ("region", base_regions), ("super_class", base_super), ("cell_class", base_classes),
+    ):
+        if field_values.ndim != 1 or len(field_values) != len(base_ids):
+            raise RuntimeError(f"Baseline metadata field {field_name} does not match neuron count")
     if TARGET_NEURONS <= 0 or TARGET_EDGES <= 0:
         raise RuntimeError("Expansion targets must be positive integers")
     if TARGET_NEURONS < len(base_ids) or TARGET_EDGES < len(base_pre):
@@ -641,15 +647,17 @@ def main():
         w=out_w.astype(np.int32),
         meta=np.asarray(json.dumps(summary, separators=(",", ":"))),
     )
-    payload = OUT.read_bytes()
     chunk_count = 8
-    chunk_size = (len(payload) + chunk_count - 1) // chunk_count
-    for part in range(chunk_count):
-        start = part * chunk_size
-        end = min(len(payload), start + chunk_size)
-        Path("banc-expanded-v888.part" + str(part)).write_bytes(payload[start:end])
+    payload_bytes = OUT.stat().st_size
+    chunk_size = (payload_bytes + chunk_count - 1) // chunk_count
+    with OUT.open("rb") as payload:
+        for part in range(chunk_count):
+            chunk = payload.read(chunk_size)
+            if not chunk:
+                break
+            Path("banc-expanded-v888.part" + str(part)).write_bytes(chunk)
     summary["chunk_count"] = chunk_count
-    summary["npz_bytes"] = len(payload)
+    summary["npz_bytes"] = payload_bytes
     SUMMARY.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
     print("Artifact: " + str(OUT) + " (" + format(OUT.stat().st_size, ",") + " bytes)")

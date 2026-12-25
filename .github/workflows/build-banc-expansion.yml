@@ -47,25 +47,3 @@ jobs:
             banc-qa-report.json
           if-no-files-found: error
           retention-days: 14
-
-      - name: Publish preview dataset asset
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: banc-expanded-v888-preview
-          name: BANC v888 expanded preview dataset
-          prerelease: true
-          make_latest: false
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          body: |
-            Automated preview build for Dijital Sinek Beyni.
-            Source: public BANC v888 v2 metadata and edge list.
-            The artifact preserves the existing application subnetwork and adds
-            verified BANC neurons and directed synaptic connections.
-            Dataset attribution: BANC project / FlyWire Codex. CC BY 4.0.
-          files: |
-            banc-expanded-v888.npz
-            banc-expanded-v888-summary.json
-            banc-qa-report.json
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

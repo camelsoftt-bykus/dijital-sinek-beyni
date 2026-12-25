@@ -44,6 +44,16 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "dropped"):
             verify_base_preserved(self.base, bad)
 
+    def test_non_positive_neuron_id_is_rejected(self):
+        bad = graph([101, 0, 303], [0], [1], [1])
+        with self.assertRaisesRegex(RuntimeError, "non-positive neuron ID"):
+            validate_structure(bad, "test")
+
+    def test_weight_over_int32_is_rejected(self):
+        bad = graph([101, 202], [0], [1], [2**31])
+        with self.assertRaisesRegex(RuntimeError, "positive int32"):
+            validate_structure(bad, "test")
+
     def test_duplicate_neuron_id_is_rejected(self):
         bad = graph([101, 202, 202, 404], [0], [1], [1])
         with self.assertRaisesRegex(RuntimeError, "duplicate neuron IDs"):

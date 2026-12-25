@@ -47,8 +47,8 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
 
     if ids.ndim != 1 or ids.dtype.kind not in "ui":
         raise RuntimeError(f"{label}: root_id must be a 1-D unsigned/integer array")
-    if n == 0 or np.any(ids == 0):
-        raise RuntimeError(f"{label}: empty graph or zero neuron ID found")
+    if n == 0 or np.any(ids <= 0):
+        raise RuntimeError(f"{label}: empty graph or non-positive neuron ID found")
     if len(np.unique(ids)) != n:
         raise RuntimeError(f"{label}: duplicate neuron IDs found")
     if pre.ndim != 1 or post.ndim != 1 or weights.ndim != 1:
@@ -63,8 +63,8 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
         raise RuntimeError(f"{label}: empty edges or negative endpoint index")
     if int(pre.max()) >= n or int(post.max()) >= n:
         raise RuntimeError(f"{label}: edge endpoint outside neuron array")
-    if np.any(weights <= 0):
-        raise RuntimeError(f"{label}: non-positive connection weight found")
+    if np.any(weights <= 0) or np.any(weights > np.iinfo(np.int32).max):
+        raise RuntimeError(f"{label}: connection weights must be positive int32 values")
 
     # A directed pair must occur once; reverse-direction edges remain distinct.
     keys = pre.astype(np.int64) * np.int64(n) + post.astype(np.int64)
@@ -102,32 +102,21 @@ def verify_new_neurons_reach_base(graph: dict[str, np.ndarray],
     Connectivity is checked as an undirected graph for reachability only;
     the stored synapse edges remain directed and are never rewritten.
     """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
     n = len(graph["root_id"])
-    parent = np.arange(n, dtype=np.int32)
-    rank = np.zeros(n, dtype=np.uint8)
-
-    def find(x: int) -> int:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = int(parent[x])
-        return x
-
     pre = graph["pre"]
     post = graph["post"]
-    for a, b in zip(pre, post):
-        ra, rb = find(int(a)), find(int(b))
-        if ra == rb:
-            continue
-        if rank[ra] < rank[rb]:
-            ra, rb = rb, ra
-        parent[rb] = ra
-        if rank[ra] == rank[rb]:
-            rank[ra] += 1
-
-    roots = np.fromiter((find(i) for i in range(n)), dtype=np.int32, count=n)
-    base_roots = set(roots[:base_neuron_count].tolist())
-    new_roots = roots[base_neuron_count:]
-    unattached = np.asarray([root not in base_roots for root in new_roots], dtype=bool)
+    adjacency = coo_matrix(
+        (np.ones(len(pre), dtype=np.uint8), (pre, post)),
+        shape=(n, n),
+    )
+    component_count, labels = connected_components(
+        adjacency, directed=False, return_labels=True
+    )
+    base_components = np.unique(labels[:base_neuron_count])
+    unattached = ~np.isin(labels[base_neuron_count:], base_components)
     count = int(unattached.sum())
     if count:
         raise RuntimeError(
@@ -138,7 +127,7 @@ def verify_new_neurons_reach_base(graph: dict[str, np.ndarray],
         "all_new_neurons_reach_an_original_neuron": True,
         "new_neurons_checked": int(n - base_neuron_count),
         "disconnected_new_neurons": 0,
-        "weak_components_total": int(len(np.unique(roots))),
+        "weak_components_total": int(component_count),
     }
 
 
