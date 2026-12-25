@@ -23,11 +23,11 @@ import pyarrow.feather as feather
 import pyarrow.ipc as ipc
 
 # Must match the exact NPZ served to the live application by api/graph.js.
-BASE_GRAPH_URL = (
+BASE_GRAPH_URL = os.environ.get("BASE_GRAPH_URL", (
     "https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/"
     "download/banc-expanded-v888-preview/banc-expanded-v888.npz"
     "?v=6ff5636d0c7b3d3d561f144e5edb0385e5b7c7f0"
-)
+))
 GCS = (
     "https://storage.googleapis.com/"
     "lee-lab_brain-and-nerve-cord-fly-connectome/compiled_data/banc_888/"
@@ -346,7 +346,18 @@ def main():
     edges_path = work / "banc_888_edgelist_simple_v2.feather"
     catalog_path = work / "flywire-t45-v783.json"
 
-    download(BASE_GRAPH_URL, base_path)
+    base_override = os.environ.get("BASE_GRAPH_PATH")
+    if base_override:
+        import shutil
+        source_base = Path(base_override)
+        if not source_base.is_file() or source_base.stat().st_size == 0:
+            raise RuntimeError(f"Configured baseline artifact is missing or empty: {source_base}")
+        shutil.copyfile(source_base, base_path)
+        base_graph_source = os.environ.get("BASE_GRAPH_SOURCE_LABEL", str(source_base))
+        print(f"Using validated prior-stage baseline: {base_graph_source}")
+    else:
+        download(BASE_GRAPH_URL, base_path)
+        base_graph_source = BASE_GRAPH_URL
     download(META_URL, meta_path)
     download(EDGES_URL, edges_path)
     download(CATALOG_URL, catalog_path)
@@ -417,7 +428,7 @@ def main():
     meta = meta_table.to_pandas(types_mapper=pd.ArrowDtype)
     edge_rows = sum(edge_reader.get_batch(i).num_rows for i in range(edge_reader.num_record_batches))
     source_audit = {
-        "base_graph_url": BASE_GRAPH_URL,
+        "base_graph_url": base_graph_source,
         "base_graph_bytes": int(base_path.stat().st_size),
         "base_graph_sha256": sha256_file(base_path),
         "metadata_url": META_URL,
