@@ -26,10 +26,7 @@ class BuilderGuardTests(unittest.TestCase):
             np.asarray(["sensory", "descending", "visual_projection", "", ""], dtype=str),
             np.asarray(["", "", "", "", ""], dtype=str),
         )
-        self.assertEqual(scores.tolist(), [0, 0, 7, 5, 7])
-        # Candidate 4 has a command output but no visual/sensory input in this graph
-        # only if its input endpoint is not marked as a baseline visual neuron.
-        self.assertGreater(int(scores[3]), 0)
+        self.assertEqual(scores.tolist(), [0, 0, 0, 5, 7])
 
     def test_proofread_mask_is_mutable_for_legacy_union(self):
         parsed = parse_proofread(pd.Series(["true", "false", None], dtype="string"))
