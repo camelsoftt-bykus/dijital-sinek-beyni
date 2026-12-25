@@ -13,7 +13,7 @@ on:
       - 'tools/test_validate_banc_expansion.py'
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -71,3 +71,8 @@ jobs:
             banc-qa-report.json
           if-no-files-found: error
           retention-days: 14
+      - name: Publish validated dataset to preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload banc-expanded-v888-preview banc-expanded-v888.npz banc-expanded-v888-summary.json --clobber
