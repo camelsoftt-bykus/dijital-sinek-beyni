@@ -46,8 +46,8 @@ jobs:
 
       - name: Build expanded graph from BANC v888
         env:
-          TARGET_NEURONS: "160000"
-          TARGET_EDGES: "3000000"
+          TARGET_NEURONS: "165000"
+          TARGET_EDGES: "3200000"
           BASE_GRAPH_PATH: "previous-candidate/banc-expanded-v888.npz"
           BASE_GRAPH_SOURCE_LABEL: "validated 140k/2.5m candidate from workflow run 51763084351"
         run: python tools/build_banc_expansion.py
@@ -75,4 +75,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload banc-expanded-v888-160k-preview banc-expanded-v888.npz banc-expanded-v888-summary.json --clobber
+          gh release upload banc-expanded-v888-165k-preview banc-expanded-v888.npz banc-expanded-v888-summary.json --clobber
