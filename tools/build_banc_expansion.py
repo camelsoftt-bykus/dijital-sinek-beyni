@@ -218,6 +218,26 @@ def flight_bridge_priority_scores(
     return np.minimum(incoming, outgoing)
 
 
+def mandatory_flight_bridge_edges(
+    edge_pre: np.ndarray,
+    edge_post: np.ndarray,
+    edge_weights: np.ndarray,
+    base_mask: np.ndarray,
+    base_visual: np.ndarray,
+    base_commands: np.ndarray,
+) -> np.ndarray:
+    """Keep the strongest visual-to-new and new-to-command edge per selected bridge node."""
+    incoming_mask = base_visual[edge_pre] & ~base_mask[edge_post]
+    outgoing_mask = ~base_mask[edge_pre] & base_commands[edge_post]
+    best_incoming = np.zeros(len(base_mask), dtype=np.int64)
+    best_outgoing = np.zeros(len(base_mask), dtype=np.int64)
+    np.maximum.at(best_incoming, edge_post[incoming_mask], edge_weights[incoming_mask])
+    np.maximum.at(best_outgoing, edge_pre[outgoing_mask], edge_weights[outgoing_mask])
+    keep_incoming = incoming_mask & (edge_weights == best_incoming[edge_post])
+    keep_outgoing = outgoing_mask & (edge_weights == best_outgoing[edge_pre])
+    return keep_incoming | keep_outgoing
+
+
 def mandatory_bfs_tree_edges(
     induced_keys: np.ndarray,
     edge_weights: np.ndarray,
@@ -581,6 +601,15 @@ def main():
 
     # Score candidate neurons that bridge current sensory/visual inputs to
     # existing descending/motor command neurons.
+    base_visual = base_mask & (
+        np.isin(super_classes, ("sensory", "visual_projection"))
+        | np.isin(cell_types, ("T4a", "T4b", "T4c", "T4d", "T5a", "T5b", "T5c", "T5d"))
+    )
+    base_commands = base_mask & (
+        np.isin(super_classes, ("descending", "motor"))
+        | (cell_classes == "wing_motor_neuron")
+        | np.char.startswith(cell_types, "DNg02_")
+    )
     flight_bridge_score = flight_bridge_priority_scores(
         n_nodes, pre_idx, post_idx, raw_w, base_mask,
         cell_types, super_classes, cell_classes,
@@ -681,7 +710,15 @@ def main():
         & (cell_classes[ipost] == "wing_motor_neuron")
     )
     critical_dng_wing = dng_pre & wing_post
-    keep = source_base_mask | mandatory_bridge | mandatory_tree | critical_dng_wing
+    mandatory_flight_bridge = mandatory_flight_bridge_edges(
+        ipre, ipost, iw, base_mask, base_visual, base_commands
+    )
+    flight_in_kept = base_visual[ipre] & ~base_mask[ipost] & mandatory_flight_bridge
+    flight_out_kept = ~base_mask[ipre] & base_commands[ipost] & mandatory_flight_bridge
+    flight_bridge_nodes_preserved = int(np.intersect1d(
+        ipost[flight_in_kept], ipre[flight_out_kept], assume_unique=False
+    ).size)
+    keep = source_base_mask | mandatory_bridge | mandatory_tree | critical_dng_wing | mandatory_flight_bridge
 
     full_keys = pre_idx.astype(np.int64) * n_nodes + post_idx.astype(np.int64)
     missing = ~np.isin(base_keys, full_keys, assume_unique=False)
@@ -799,6 +836,8 @@ def main():
         "forced_baseline_preserved": forced_base_count,
         "flight_bridge_candidates": flight_bridge_candidates,
         "flight_bridge_selected": flight_bridge_selected,
+        "flight_bridge_nodes_preserved": flight_bridge_nodes_preserved,
+        "flight_bridge_edges_preserved": int(np.count_nonzero(mandatory_flight_bridge)),
         "source_neurons_available": int(n_nodes),
         "eligible_proofread_or_legacy_neurons": int(eligible.sum()),
         "selected_region_counts": {str(key): int(value) for key, value in pd.Series(out_regions).value_counts().items()},
