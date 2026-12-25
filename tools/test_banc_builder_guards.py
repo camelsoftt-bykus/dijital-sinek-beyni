@@ -10,10 +10,27 @@ from build_banc_expansion import (
     nodes_connected_to_base,
     mandatory_bfs_tree_edges,
     preserve_baseline_soma_coordinates,
+    flight_bridge_priority_scores,
 )
 
 
 class BuilderGuardTests(unittest.TestCase):
+    def test_flight_bridge_score_requires_both_visual_input_and_command_output(self):
+        scores = flight_bridge_priority_scores(
+            5,
+            np.asarray([0, 3, 2, 4, 0], dtype=np.int32),
+            np.asarray([3, 1, 4, 1, 2], dtype=np.int32),
+            np.asarray([8, 5, 7, 7, 9], dtype=np.int64),
+            np.asarray([True, True, True, False, False]),
+            np.asarray(["", "", "", "", ""], dtype=str),
+            np.asarray(["sensory", "descending", "visual_projection", "", ""], dtype=str),
+            np.asarray(["", "", "", "", ""], dtype=str),
+        )
+        self.assertEqual(scores.tolist(), [0, 0, 7, 5, 7])
+        # Candidate 4 has a command output but no visual/sensory input in this graph
+        # only if its input endpoint is not marked as a baseline visual neuron.
+        self.assertGreater(int(scores[3]), 0)
+
     def test_proofread_mask_is_mutable_for_legacy_union(self):
         parsed = parse_proofread(pd.Series(["true", "false", None], dtype="string"))
         self.assertTrue(parsed.flags.writeable)
