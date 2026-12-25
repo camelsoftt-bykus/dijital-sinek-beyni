@@ -34,6 +34,8 @@ def load_graph(path: Path, label: str) -> dict[str, np.ndarray]:
             graph = {name: np.asarray(archive[name]) for name in REQUIRED}
             graph["soma_xyz"] = (np.asarray(archive["soma_xyz"])
                                  if "soma_xyz" in archive.files else None)
+            graph["proofread"] = (np.asarray(archive["proofread"])
+                                  if "proofread" in archive.files else None)
             if "meta" in archive.files:
                 raw = np.asarray(archive["meta"])
                 graph["meta"] = raw
@@ -77,6 +79,12 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
         arr = graph[name]
         if arr.ndim != 1 or len(arr) != n:
             raise RuntimeError(f"{label}: {name} length/shape does not match neurons")
+    proofread = graph.get("proofread")
+    if proofread is not None:
+        if proofread.ndim != 1 or len(proofread) != n:
+            raise RuntimeError(f"{label}: proofread quality flags must match neuron count")
+        if proofread.dtype.kind not in "ui" or np.any((proofread != 0) & (proofread != 1)):
+            raise RuntimeError(f"{label}: proofread flags must be binary 0/1")
     xyz = graph.get("soma_xyz")
     if xyz is None:
         coord_rows = 0
@@ -97,6 +105,9 @@ def validate_structure(graph: dict[str, np.ndarray], label: str) -> dict:
         "unique_directed_pairs": True,
         "valid_edge_endpoints": True,
         "integer_weights_in_int32_range": True,
+        "proofread_flags_present": proofread is not None,
+        "proofread_neurons": int(np.count_nonzero(proofread)) if proofread is not None else None,
+        "unproofread_neurons": int(n - np.count_nonzero(proofread)) if proofread is not None else None,
     }
 
 
