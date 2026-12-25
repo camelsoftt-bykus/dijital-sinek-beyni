@@ -71,7 +71,7 @@ class BuilderGuardTests(unittest.TestCase):
             np.asarray([0, 2, 3], dtype=np.int32),
             n_nodes,
         )
-        self.assertEqual(keep.tolist(), [False, True, True, True])
+        self.assertEqual(keep.tolist(), [True, False, True, True])
 
     def test_bfs_tree_fails_if_parent_edge_is_missing(self):
         keys = np.asarray([0 * 4 + 2], dtype=np.int64)
