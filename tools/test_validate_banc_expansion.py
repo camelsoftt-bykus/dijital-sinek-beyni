@@ -34,6 +34,19 @@ class ValidatorTests(unittest.TestCase):
         result = verify_base_preserved(self.base, self.good)
         self.assertTrue(result["all_base_connection_weights_preserved_exactly"])
 
+    def test_baseline_soma_coordinates_must_be_preserved(self):
+        changed = graph([101, 202, 303, 404], [0, 1, 2], [1, 2, 3], [4, 7, 2])
+        changed["soma_xyz"][0, 0] = 999.0
+        with self.assertRaisesRegex(RuntimeError, "soma coordinates were not preserved"):
+            verify_base_preserved(self.base, changed)
+
+    def test_missing_soma_coordinates_remain_missing(self):
+        base = graph([101, 202], [0], [1], [4])
+        candidate = graph([101, 202, 303], [0, 1], [1, 2], [4, 2])
+        base["soma_xyz"][:] = np.nan
+        candidate["soma_xyz"][:2] = np.nan
+        result = verify_base_preserved(base, candidate)
+        self.assertTrue(result["all_base_soma_coordinates_preserved_exactly"])
     def test_changed_original_weight_is_rejected(self):
         bad = graph([101, 202, 303, 404], [0, 1, 2], [1, 2, 3], [99, 7, 2])
         with self.assertRaisesRegex(RuntimeError, "changed weights"):
