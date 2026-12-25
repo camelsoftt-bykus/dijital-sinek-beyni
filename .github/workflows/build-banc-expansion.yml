@@ -1,0 +1,55 @@
+name: Build expanded BANC v888 network
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - perf2-rate-cache
+    paths:
+      - '.github/workflows/build-banc-expansion.yml'
+      - 'tools/build_banc_expansion.py'
+
+permissions:
+  contents: read
+
+jobs:
+  build-network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install data tools
+        run: python -m pip install --upgrade numpy pandas pyarrow scipy
+
+      - name: Run source parsing and graph QA unit tests
+        run: python -m unittest discover -s tools -p "test_*.py"
+
+      - name: Build expanded graph from BANC v888
+        run: python tools/build_banc_expansion.py
+
+      - name: Validate candidate against immutable baseline
+        run: >-
+          python tools/validate_banc_expansion.py
+          --base banc-build-cache/current-subcircuit.npz
+          --candidate banc-expanded-v888.npz
+          --summary banc-expanded-v888-summary.json
+          --report banc-qa-report.json
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: banc-expanded-v888
+          path: |
+            banc-expanded-v888.npz
+            banc-expanded-v888-summary.json
+            banc-expanded-v888.part*
+            banc-qa-report.json
+          if-no-files-found: error
+          retention-days: 14
