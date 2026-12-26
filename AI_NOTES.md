@@ -1,0 +1,77 @@
+# AI_NOTES.md — Dijital Sinek Beyni
+
+Bu dosya, projeyi birlikte geliştiren AI araçlarının (Claude, ChatGPT) aynı bağlamı paylaşması için hazırlanmıştır.
+
+> **Kaynak notu:** Bu belge Vercel deployment kayıtları, commit mesajları ve kullanıcının paylaştığı ekran görüntüsüne dayanır. Kaynak kod dosyalarına Vercel API üzerinden erişilemediği için **kod mimarisi doğrulanmamıştır**. Bölüm 2 ve 3'teki kod çıkarımları tahmindir ve "doğrulanmadı" olarak işaretlenmiştir.
+
+---
+
+## 1. Proje kimliği
+
+| Alan | Değer |
+|---|---|
+| Proje adı | dijital-sinek-beyni |
+| Vercel proje ID | `prj_BlrXG70yQxFNYCxlgqeoviFH090w` |
+| Vercel takım ID | `team_7JrRUBm3Xv3Uu86mBgobfH8r` |
+| Vercel takım/kullanıcı | camelsoftt-bykus |
+| GitHub org / repo | camelsoftt-bykus / dijital-sinek-beyni (doğrulanmadı, meta veriden) |
+| Canlı adres (ekran görüntüsünde) | camelsoftt-bykus.vercel.app |
+| Aktif branch | `perf2-rate-cache` |
+| Deployment tipi | LAMBDAS (serverless), framework: belirtilmemiş |
+| Bölge | iad1 |
+
+Projenin Vercel'deki oluşturulma tarihi yaklaşık 22–23 Aralık 2026'dır.
+
+## 2. Mimari (kısmen doğrulanmadı)
+
+Ekran görüntüsündeki arayüzden çıkarılan bileşenler:
+
+- **Üst bilgi paneli:** "Dijital Sinek Beyni · 52", "Biyolojik görsel devre", "Aşama 3 · v5.4" etiketi.
+- **3B sahne:** Drosophila melanogaster modeli ve basit bir zemin (yeşil ızgara, mantar benzeri nesneler).
+- **Bilgi kartı "GÖRSEL → MOTOR DEVRE":** Veri kaynağı olarak **BANC v888** belirtiliyor. Kart; soma koordinatları, etkin hücre sayısı, eşleşen tepe frekansları (ör. DNg02 49.5 Hz) ve yüzdelik metrikler (kanat motor, kaçış, dönüş, irtifa) gösteriyor. Altta optik lob, merkezi beyin ve VNC (ventral sinir kordonu) etiketli bir beyin görüntüsü var.
+- **Kontrol paneli:** Frekans (222 Hz kanat hareketi), davranış durumu (uçuş), konum (X/Z), yükselme/alçalma/ileri/geri/sağ/sol, duraklat, merkeze dön, kamera aç, vızıltı aç/kapat, "ANATOMİ HARİTASINI GÖSTER" butonu.
+
+**Doğrulanmamış çıkarımlar:**
+
+- Sinek modeli basit geometrilerden (küre, silindir, çizgi) oluşuyor olabilir. Gövde ve baş orantısız, bacaklar ince, kanatlar neredeyse görünmüyor.
+- Nöron dağılımı muhtemelen gerçek BANC koordinatlarıyla değil, kısmen üretilmiş veriyle çiziliyor. Kullanıcı "saçma görünüyor" dedi.
+- Bağlantılar (sinaptik ya da fonksiyonel) muhtemelen çok fazla çiziliyor ve seçim kriteri belirsiz.
+
+## 3. Son değişiklikler (commit geçmişi)
+
+Son üç deployment, 26 Aralık 2026 öğleden sonra, aynı branch'ten (`perf2-rate-cache`) yapıldı. Kronolojik sıra (eskiden yeniye):
+
+1. `8a2462c` — **"Fix thorax code string escaping"** (13:48'e yakın, ilk deployment)
+2. `60f3614` — **"Fix thorax detail code escaping"**
+3. `2e5c3fb` — **"Refine abdomen spiracles and setae"** (en son, şu anki canlı deployment)
+
+Commit mesajlarından çıkan sonuç: son iş birkaç hızlı düzeltme ve sinek gövdesinin ayrıntılarına (toraks, karın, solunum delikleri = spiracle, kıllar = setae) odaklandı. Kullanıcının bildirdiği `\n` escaping sorunu da bu düzeltmelerle ilgili olabilir. Kullanıcı bunu düzelttiğini bildirdi.
+
+Ayrıca deployment'lar READY durumda; build hatası yok.
+
+## 4. Bilinen sorunlar
+
+1. **Sinek gerçekçi değil.** Geometri basit, oranlar yanlış (baş ve gövde iri, bacaklar ince, kanatlar görünmüyor). Kullanıcının hedefi gerçekçi bir sinek. Önerilen yollar: CC lisanslı gerçek bir Drosophila modeli, referans fotoğrafından doku, PBR malzeme.
+2. **Beyin görseli dağılımı yapay.** Nöronlar muhtemelen beyin hacmine değil gelişigüzel bir kutuya yerleşiyor. Nöropil sınırı referansı yok. Bağlantılar fazla ve gürültülü.
+3. **Etiket çakışması.** "VNC / ALT SİNİR KORDU" yazısı beyin görseliyle üst üste biniyor.
+4. **Kanat çırpma animasyonu.** 222 Hz gerçek zamanlı gösterilemez. Şu an görsel bir karşılığı yok veya yanıltıcı.
+5. **Escaping hatası.** "ANATOMİ HARİTASINI\nGÖSTER" butonunda `\n` düz metin olarak görünüyordu. Kullanıcı düzeltti, ama aynı tür hata başka yerlerde de olabilir; toraks commit'lerinin bunun için yapıldığı düşünülüyor.
+6. **Kaynak erişimi yok.** Vercel API dosya ağacını ve dosya içeriğini döndürmüyor. Kod incelemesi için GitHub erişimi ya da dosyaların doğrudan paylaşılması gerekiyor.
+
+## 5. Kısıtlar ve kurallar (birlikte çalışma)
+
+- Mevcut çalışan sistem değiştirilmez.
+- Production'a deploy yapılmaz; değişiklikler önce önizleme ya da yerel olarak test edilir.
+- Yeni değişiklikler kullanıcı onayıyla uygulanır.
+- Dil: kullanıcı arayüzü metinleri Türkçe. Kod ve teknik isimler İngilizce kalabilir.
+
+## 6. Açık sorular
+
+- GitHub repo dosyaları (özellikle sinek ve beyin görselini üreten bileşen) hangi yolda?
+- BANC verisi projede nasıl yükleniyor? Dosya mı, API mi?
+- ChatGPT tarafındaki proje talimatlarıyla bu dosya çelişiyor mu?
+- Referans sinek fotoğrafı hangi yolda (GitHub'da)?
+
+## 7. Güncelleme kuralı
+
+Bu dosya yeni bir deployment ya da önemli bir karar sonrası güncellenmeli. Her güncellemede tarih ve kaynak (commit SHA veya konuşma) belirtilmeli.
