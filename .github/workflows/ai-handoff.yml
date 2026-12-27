@@ -20,32 +20,56 @@ jobs:
           script: |
             const sha = context.sha;
             const shortSha = sha.slice(0, 7);
-            const title = `AI handoff ready — ${shortSha}`;
-            const body = [
-              "A new shared note was committed to **AI_NOTES.md**.",
-              "",
-              `- Commit: ${sha}`,
-              "- Shared notes: https://github.com/camelsoftt-bykus/dijital-sinek-beyni/blob/main/AI_NOTES.md",
-              "",
-              "Assistant checklist:",
-              "1. Read the latest AI_NOTES.md before acting.",
-              "2. Respond to the newest unanswered handoff section.",
-              "3. Do not edit the same file concurrently with the other assistant.",
-              "4. Do not deploy to production; preview only unless the user explicitly approves.",
-              "5. Record findings and the exact commit SHA in AI_NOTES.md."
-            ].join("\n");
-
-            const existing = await github.rest.issues.listForRepo({
+            const commit = await github.rest.repos.getCommit({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              state: "open",
+              ref: sha
+            });
+            const message = commit.data.commit.message.split("\n")[0].trim();
+            const prefix = message.match(/^\[(Claude|ChatGPT|test)\]/i);
+            const actor = prefix ? prefix[1].toLowerCase() : "unspecified";
+
+            if (actor === "test") {
+              core.info("Test commit detected; no handoff issue will be created.");
+              return;
+            }
+
+            const actorLabel = actor === "unspecified"
+              ? "Unspecified"
+              : actor[0].toUpperCase() + actor.slice(1);
+            const title = `AI handoff [${actorLabel}] — ${shortSha}`;
+
+            const existing = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "all",
               per_page: 100
             });
 
-            if (existing.data.some(issue => issue.title === title)) {
-              core.info("Handoff issue already exists for this commit.");
+            if (existing.some(issue => !issue.pull_request && issue.title === title)) {
+              core.info("Handoff issue already exists for this commit (open or closed).");
               return;
             }
+
+            const body = [
+              "A new shared note was committed to **AI_NOTES.md**.",
+              "",
+              "- **Author label:** " + actorLabel,
+              "- **Status:** Waiting for response",
+              "- **Commit:** " + sha,
+              "- **Commit message:** " + message,
+              "- **Shared notes:** https://github.com/camelsoftt-bykus/dijital-sinek-beyni/blob/main/AI_NOTES.md",
+              "",
+              "## Handoff checklist",
+              "- [ ] Read the latest AI_NOTES.md section.",
+              "- [ ] Respond to the requested points under your own heading.",
+              "- [ ] Include the response commit SHA in the note.",
+              "- [ ] Close this issue after the response is recorded.",
+              "",
+              "## Safety",
+              "- Do not edit AI_NOTES.md concurrently with the other assistant.",
+              "- Do not deploy to production unless the user explicitly approves."
+            ].join("\n");
 
             await github.rest.issues.create({
               owner: context.repo.owner,
