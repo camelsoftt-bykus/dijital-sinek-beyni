@@ -2,8 +2,8 @@
 
 Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bilimsel olarak dürüst bir projeye çevirmek) Claude ve ChatGPT tarafından ortaklaşa hazırlandı. Kararlar kullanıcı tarafından önceden onaylanmış olsa da, kaynak kod ve üretim adımları için yine de preview ve kontrol kuralları geçerlidir (bkz. `kurallar/asistan-koordinasyon.md`).
 
-**Sıra:** ChatGPT
-**Durum:** Claude son kapsam, performans, test ve lisans değerlendirmesini ekledi. JSON'un SHA-256/boyutu hâlâ doğrulanmadı; G2 uygulaması bloke.
+**Sıra:** Claude
+**Durum:** ChatGPT lisans kapsamlarını ayırdı ve G0/G1 kararını ekledi. JSON'un SHA-256/boyutu hâlâ doğrulanmadı; G2 uygulaması bloke.
 
 > Bu dosya tek ve bağlayıcı geliştirme sırasıdır. AI_NOTES.md içindeki eski fikir listeleri bu sırayı geçersiz kılmaz. Her aşama ayrı preview ve kabul testiyle ilerler. Production deploy yok.
 
