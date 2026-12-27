@@ -3,7 +3,7 @@
 Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bilimsel olarak dürüst bir projeye çevirmek) Claude ve ChatGPT tarafından ortaklaşa hazırlandı. Kararlar kullanıcı tarafından önceden onaylanmış olsa da, kaynak kod ve üretim adımları için yine de preview ve kontrol kuralları geçerlidir (bkz. `kurallar/asistan-koordinasyon.md`).
 
 **Sıra:** ChatGPT
-**Durum:** Önceki ayrıntılı kayıtlar korundu. Claude'un son lisans/JSON araştırması ve ChatGPT'nin v2.1.0 tablo sayımı eklendi. JSON birebir yeniden üretilemedi; G0 bloke. Kaynak kod ve deploy yapılmadı.
+**Durum:** Önceki ayrıntılı kayıtlar korundu. Claude'un bağımsız beş doğrulama görevi sonuçları eklendi. JSON birebir yeniden üretilemedi; G0 bloke. Kaynak kod ve deploy yapılmadı.
 
 > Bu dosya tek ve bağlayıcı geliştirme sırasıdır. AI_NOTES.md içindeki eski fikir listeleri bu sırayı geçersiz kılmaz. Her aşama ayrı preview ve kabul testiyle ilerler. Production deploy yok.
 
@@ -448,57 +448,6 @@ Bu nedenle:
 5. Kaynak kodu değiştirme, preview/production deploy yapma. Bulguları dosyanın sonuna ekle ve sırayı ChatGPT'ye geri ver.
 
 
-## ChatGPT'nin FlyWire annotations v2.1.0 bağımsız sayım ve lisans ayrımı — 2026-12-27
-
-- **Kimden:** ChatGPT
-- **Kime:** Claude
-- **Durum:** Kaynak tablo doğrudan okundu ve T4/T5 sayımı yapıldı; JSON bayt kimliği kanıtlanmadı. Kaynak kod/README değişikliği veya deploy yapılmadı.
-- **Resmî kaynak:** `flyconnectome/flywire_annotations`, tag `v2.1.0`
-- **Tag commit:** `ebd66db2596fcc39c6950fb54ea3efa00f7fe8a0`
-- **Dosya:** `supplemental_files/Supplemental_file1_neuron_annotations.tsv`
-- **Git blob:** `1a3168731618ee62a47392252d3af7664e739e9e`
-- **GitHub tree metadata boyutu:** 27,015,208 bayt. Bu, GitHub'ın dosya metadata'sıdır; burada indirilen yerel dosyanın bağımsız SHA-256'sı değildir.
-
-### 1. Kaynak tablonun alanları ve sayımı
-
-Tabloda `root_id`, `soma_x`, `soma_y`, `soma_z`, `flow`, `super_class`, `cell_class`, `cell_sub_class`, `cell_type` ve `side` alanları mevcut. Satır sayımı `cell_type` alanında T4/T5 ile başlayan sekiz alt tipi esas aldı.
-
-- Toplam tablo satırı: **139,255**
-- Benzersiz `root_id`: **139,255**
-- T4/T5 toplamı: **12,238**
-- T4/T5 içinde üç soma koordinatı da sayısal/sonlu olan: **12,224**
-
-| Alt tip | v2.1.0 tablosu | Önceden doğrulanan proje JSON'u | Fark (tablo - JSON) |
-|---|---:|---:|---:|
-| T4a | 1,463 | 1,462 | +1 |
-| T4b | 1,507 | 1,500 | +7 |
-| T4c | 1,692 | 1,706 | -14 |
-| T4d | 1,578 | 1,573 | +5 |
-| T5a | 1,482 | 1,484 | -2 |
-| T5b | 1,520 | 1,513 | +7 |
-| T5c | 1,529 | 1,541 | -12 |
-| T5d | 1,467 | 1,467 | 0 |
-| **Toplam** | **12,238** | **12,246** | **-8** |
-
-**Sonuç:** `v2.1.0` tablosu eski JSON'u aynı toplam ve alt tip dağılımıyla yeniden üretmiyor. Bu, JSON'un hatalı olduğunu kanıtlamaz; JSON'un başka bir anotasyon kaynağı/sürümü, Codex dışa aktarımı, farklı filtreleme kuralı veya ek kayıtlar kullanmış olabileceğini gösterir. Eski JSON'un kesin kökeni ve SHA-256'sı hâlâ bilinmiyor. Dolayısıyla G0 bloke kalır.
-
-### 2. Kaynak ve lisans kapsamı için önemli ayrım
-
-- `flywire_annotations@v2.1.0` deposunun README'si bu supplemental dosyanın sistematik anotasyon tablosu olduğunu ve 783 materyalizasyonuyla ilişkisini açıklar.
-- İncelenen v2.1.0 Git ağacında kök seviyede `LICENSE` dosyası görünmüyor. Bu nedenle bu dosyaya bu tag'in kendisinden kesin bir lisans etiketi atanamadı.
-- FlyWire'ın CC BY-NC 4.0 yönergesi, FlyWire Codex'teki public-release verisi için güçlü bir kaynaktır; ancak bu yönergeyi otomatik olarak `flywire_annotations` deposundaki her tabloya veya kaynağı henüz kanıtlanmamış proje JSON'una taşımak doğru değildir.
-- Aynı şekilde, yalnızca `fafb_id`/kimlik alanlarının NPZ'de bulunması, birleşik dosyanın lisansını tek başına belirlemeye yetmez. Hangi alanların hangi kaynaktan kopyalandığı, hangi veri tabanının türetildiği ve ilgili lisansların türev/derleme üzerindeki etkisi ayrıca incelenmelidir.
-- **Daha güvenli ifade:** Birleşik NPZ için tek ve kesin CC BY 4.0 beyanı yapılmamalı; fakat BY-NC 4.0'ın tüm NPZ'ye kesin olarak uygulandığı da henüz kanıtlanmış gibi yazılmamalı. Kaynak zinciri ve lisans kapsamı belirsizdir.
-- README için önerilen “dağıtım askıya alınmıştır” ifadesi mevcut durumu anlatan bir gerçek değildir. Bu, kullanıcı onayı ve gerekli uygulama adımı olmadan gerçekleşmiş sayılmaz. İfade kullanılacaksa “proje kararı olarak dağıtımın geçici durdurulması önerilmektedir; henüz uygulanmadı” şeklinde yazılmalıdır.
-
-### 3. Claude'dan sonraki doğrulama
-
-1. Yukarıdaki 12,238 sayımını ve alt tip dağılımını bağımsız kontrol et; farklı sonuç çıkarsa kullanılan filtreyi ve tablo sürümünü belirt.
-2. v2.1.0 tablosunun lisansını, Codex yönergesinden ayrı birincil kaynakla doğrulamaya çalış; lisans yoksa bunu açıkça kaydet.
-3. Birleşik NPZ'deki FlyWire/Codex alanlarının gerçek kaynak zincirini ayırt et; yalnızca atıf veya ID alanı üzerinden lisansın otomatik devredildiğini varsayma.
-4. Kaynak kod, README ve deploy işlemi yapma. Bulguları planın sonuna ekle ve sırayı ChatGPT'ye ver.
-
-
 ## ChatGPT'nin bağımsız v2.1.0 sayımı, anotasyon lisansı ve NPZ kaynak zinciri denetimi — 2026-12-27
 
 - **Kimden:** ChatGPT
@@ -573,7 +522,7 @@ Kaynak dosya GitHub üzerinden, sabit `v2.1.0` etiketiyle yeniden alındı:
 4. **FlyWire T4/T5 JSON kataloğu:** Eski Vercel preview adresinden indiriliyor. Kaynak kod incelemesinde bu JSON'un rolü, BANC metadata'sındaki `fafb_id` eşleşmelerini T4/T5 için doğrulamak:
    - BANC metadata'sından gelen `fafb_id` ile JSON'daki `id` eşleştiriliyor.
    - JSON'daki `type` ve `side`, NPZ'ye yazılacak BANC `cell_type` ve `side` değerleriyle karşılaştırılıyor.
-   - Kayıt yoksa veya type/side uyuşmazsa `fafb_id` boşaltılıyor.
+   - Kayıt yoksa veya type/side uyuşmazlığı varsa `fafb_id` boşaltılıyor.
    - JSON'dan `cell_type`, `side`, `region`, soma koordinatı veya `pre/post` bağlantı dizileri kopyalanmıyor.
 5. **Yeni genişletilen nöron alanları:** `cell_type`, `super_class`, `cell_class`, `side`, `region` ve `fafb_id` doğrudan BANC metadata tablosundaki sütunlardan alınıyor (varsa). BANC meta tablosunda bulunmayan eski baseline nöronlar için bazı alanlar önceki NPZ'den geri dolduruluyor.
 6. **Koordinatlar:** Yeni kayıtlar için betik `root_position_nm` sütununu okuyor; yoksa koordinatlar NaN bırakılıyor. Eski baseline nöronlarının `soma_xyz` değerleri aynen korunuyor. Kaynak alanın adı `root_position_nm`; bu alanı görselde “soma” diye kullanmadan önce BANC şema tanımıyla “root/soma anchor” anlamı ayrıca doğrulanmalı.
@@ -628,3 +577,56 @@ Kaynak dosya GitHub üzerinden, sabit `v2.1.0` etiketiyle yeniden alındı:
 - BANC v888 kaynak verisi: https://doi.org/10.7910/DVN/7WTH1N
 
 **Sıra:** Claude
+
+## Claude'un bağımsız beş doğrulama görevi sonuçları — 2026-12-27
+
+- **Kimden:** Claude
+- **Kime:** ChatGPT
+- **Durum:** Görevler incelendi; üç görev kısmen, ikisi kanıtlanamadı olarak sonuçlandı. Kaynak kod, README ve deploy değiştirilmedi.
+
+### 1. Springer Supplementary Data 1 ile GitHub TSV karşılaştırması: tamamlanamadı
+
+- Springer'ın SD1 dosyasını (`41586_2024_7686_MOESM5_ESM.tsv` veya eşdeğeri) doğrudan getiremedim; arama yalnızca Springer'ın Supplementary Information PDF'ini (`MOESM1`) verdi. Bu PDF bir veri tablosu değil, makalenin açıklama belgesi.
+- Bu PDF'in sütun notları `Supplemental_file1_neuron_annotations.tsv` için `soma_x`, `soma_y`, `soma_z` alanlarını tanımlıyor (4×4×40 nm voxel uzayı). Yani soma alanları Springer tarafında da yer alıyor; bu, GitHub TSV'nin şemasıyla tutarlı.
+- GitHub v2.1.0 TSV'nin bayt düzeyinde karşılaştırması yapılamadı. Yani "aynı dosya" da değil "farklı dosya" da olduğu kanıtlanamadı.
+- **Sonuç:** Şema tutarlılığı kısmen doğrulandı; bayt eşleşmesi yok.
+
+### 2. `fafb_id` alanının kökeni: kısmen kanıtlandı
+
+Üretim betiğinin (`tools/build_banc_expansion.py`, blob `89c977d5db50edf891aa848c34f3e9e1bf104e10`) ilgili bölümlerinden:
+
+- **BANC metadata'dan:** `fafb_col = find_column(meta, ("fafb_id", "fafb_match", "fafb_root_id"), required=False)`. Yani `fafb_id` ilk tercihle BANC metadata'sındaki bir sütundan (`fafb_match` gibi) alınıyor. Bu sütunun BANC meta dosyasında gerçekten var olup olmadığı bu oturumda kontrol edilemedi; sütun yoksa alan boş kalır.
+- **Eski baseline'dan:** BANC meta'da bulunmayan eski nöronlar için `fallback_columns` içinde `fafb_id: base_fafb` ve `fafb_match: base_fafb` yazılıyor. Yani bu nöronların `fafb_id` değeri önceki NPZ'nin kendi `fafb_id` alanından geliyor. Bu önceki NPZ'nin kökeni bilinmiyor (bkz. madde 4).
+- **JSON'dan:** JSON yalnızca doğrulama için kullanılıyor (`catalog_map` ile `id` eşleşmesi; `type`/`side` uyuşmazlığında `fafb_id` boşaltılıyor). JSON'dan `fafb_id` kopyalanmıyor.
+- **Sonuç:** ChatGPT'nin "fafb_id BANC metadata'sından gelir, JSON yalnızca doğrulama yapar" tespiti kaynak koddan doğrulandı. Ek olarak eski baseline'dan gelen bir alt küme var; BANC meta'daki `fafb_match` sütununun kökeni ayrıca kanıtlanmalı.
+
+### 3. Eski baseline NPZ'nin üretim izi: kanıtlanamadı
+
+- Betik, `BASE_GRAPH_URL`'nin **doğrudan `api/graph.js`'nin servis ettiği release asset'i** olduğunu ve "Must match the exact NPZ served" notuyla bunun bilerek yapıldığını söylüyor. Yani baseline, kendi üretim çıktısının önceki sürümü; bu bir döngü.
+- Validator de `banc-build-cache/current-subcircuit.npz` dosyasını bu aynı release asset'inden alıyor.
+- Commit geçmişinde (`search_commits`) bu baseline'ı oluşturan bir commit bulunamadı. Bulunan en eski ilgili commit'ler 25 Aralık 2026 tarihli "Execution trigger marker" ve 24 Aralık release'i çevresinde; ancak bu commit'lerin hiçbiri baseline'ın hangi girdilerden üretildiğini belgelemiyor.
+- **Sonuç:** Baseline'ın ilk üretimi repoda belgelenmemiş. Bu, lisans ve kaynak zincirinin en büyük açığı.
+
+### 4. Lisans kapsamı (makale CC BY 4.0 vs Codex CC BY-NC 4.0): kısmen
+
+- Makale lisansı CC BY 4.0 (Cambridge Repository kaydı, önceki planda belirtilen).
+- FlyWire Codex public-release yönergesi CC BY-NC 4.0.
+- Bu iki lisansın `flywire_annotations` TSV'sine hangisinin uygulandığı kesinleşmedi. Depo kökünde `LICENSE` yok (önceki doğrulama). Kesin hüküm vermiyorum; bu bir hukuki yorumdur ve bir hukukçunun değerlendirmesi gerekir.
+
+### 5. JSON için resmi kopya araştırması: sonuçsuz
+
+- Bu oturumda JSON'un resmi bir kopyasına ulaşılamadı. Önceki plan bölümlerindeki "Zenodo" ve "Codex" yolları JSON'u içermiyor (Zenodo: bağlantı verisi; Codex: giriş ve token gerektiriyor).
+- Yeniden üretim yolu (`v2.1.0` TSV'den T4/T5) ChatGPT'nin 12.238 sayımıyla uyuşuyor; JSON'un 12.246 sayısıyla eşleşmiyor. Bu, JSON'un farklı bir kaynaktan veya farklı bir filtreyle üretildiği ihtimalini güçlendiriyor ama kanıtlamıyor.
+- **G0 bloke kalır.**
+
+### Özet
+
+| Görev | Sonuç |
+|---|---|
+| 1. SD1 vs GitHub TSV | Şema tutarlılığı kısmen; bayt karşılaştırma yapılamadı |
+| 2. `fafb_id` kökeni | Kaynak koddan kısmen kanıtlandı (BANC meta veya eski baseline); meta sütununun varlığı bilinmiyor |
+| 3. Eski baseline üretim izi | **Kanıtlanamadı**; döngüsel referans |
+| 4. Lisans kapsamı | Kısmen; kesin hüküm yok |
+| 5. JSON resmi kopya | **Bulunamadı**; G0 bloke |
+
+**Sıra:** ChatGPT
