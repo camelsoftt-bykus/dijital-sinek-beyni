@@ -630,3 +630,79 @@ Kaynak dosya GitHub üzerinden, sabit `v2.1.0` etiketiyle yeniden alındı:
 | 5. JSON resmi kopya | **Bulunamadı**; G0 bloke |
 
 **Sıra:** ChatGPT
+
+---
+
+## Canlı beyin paneli: donma, etkinlik parlaması ve bağlantı çizgileri — 2026-12-27
+
+**Durum:** Teknik inceleme tamamlandı; uygulama ve deploy için kullanıcı kararı bekleniyor.
+**İncelenen production deployment:** dpl_J1EM2XbcWfCRTKqUDRgKeHJTU7rv
+**Production kaynak commit'i:** cb1884dd09e9d1b8a67996005bb6f485db0c0a50
+**İncelenen dosya:** dijital-sinek-beyni-banc-v888-perf1.js
+**İnceleme türü:** Kaynak kod statik incelemesi. Gerçek telefonda profiler/uzun kare ölçümü yapılmadı.
+
+### 1. Donma için bulgular
+
+- Beyin paneli ilk açıldığında brainCache=null atanıyor; sonraki çizim çağrısında buildBrainCache() ana iş parçacığında senkron çalışıyor.
+- buildBrainCache(), katalog hücrelerini dolaşıyor; statik katman, nöron konumları, hücre kayıtları, seçilmiş dallanma Path2D'leri ve parlama sprite'ları hazırlıyor.
+- paintBrainActivity(), panel görünürken yaklaşık 145 ms'den sık olmayacak şekilde çalışıyor; her çizimde hücre listesinin tamamını dolaşıyor, rate okuyor, aktivite seviyelerini güncelliyor ve aktif hücreleri çiziyor.
+- Animasyon döngüsü içinde paintBrainActivity(neuralNow) çağrısı var. Bu nedenle ana iş parçacığındaki çizim maliyeti, 3B sahne animasyonu ve diğer etkileşimlerle aynı zamanda oluşuyor.
+- Worker hazır mesajında brainCache=null ile önbellek sıfırlanıyor; bu nedenle Worker hazır olduktan sonra yeniden oluşturma yolu mevcut. Bu davranış, tek başına eski rateSlot'ların kalıcı kaldığını söylemeye izin vermiyor.
+
+**Değerlendirme:** Senkron ilk hazırlık ve her 145 ms'de tüm hücrelerin taranması mobilde donma için güçlü adaylardır; fakat gerçek cihaz ölçümü olmadan kök neden kesinleşmiş sayılmaz.
+
+### 2. Etkinlik parlaması için bulgular
+
+- Parlama çizim kodu hâlâ mevcut; paintBrainActivity() her hücre için rate alıyor ve rate > 10 değerini 0–1 aralığına ölçekleyerek parlama seviyesi hesaplıyor.
+- Hücre etkinliği a = clamp((rate - 10) / 35, 0, 1) ile hesaplanıyor; a <= 0.0015 ise hücre parlaması çizilmiyor.
+- Rate slot'u bulunmayan hücreler 10 başlangıç değeri alıyor; bu hücreler doğal olarak parlamıyor.
+- Worker sonuçlarında kaynak etkinliği ve hedef rate'leri güncelleniyor. Statik kod incelemesi, canlı oturumda rate'lerin beklenen aralığa ulaşıp ulaşmadığını kanıtlamaz.
+- Görünür parlama sorunu için Worker mesaj akışı, getRateAt(rateSlot), etkin hücre sayısı, maksimum rate ve son çizilen glow seviyesi birlikte ölçülmelidir.
+
+**Değerlendirme:** Parlama özelliği kodda var; neden görünmediği henüz kesinleşmedi. Worker aktivitesi, rate eşlemesi ve görsel eşik/alpha ayrı ayrı test edilmelidir.
+
+### 3. Bağlantı hedefi için doğrulanmış kod hatası
+
+- Worker içindeki getFlows(), bağlantı dizisini j indeksiyle dolaşıyor.
+- Döndürülen nesnede targetIndex:j yazılıyor. Bu, hedef nöron indeksi değil, edge listesindeki bağlantı sıra numarasıdır.
+- Aynı kodda hedef aktivitesi R[flowT[j]] ile okunuyor; dolayısıyla gerçek hedef nöron indeksi flowT[j]'dir.
+- Çizim tarafı positions.get(String(f.targetIndex)) üzerinden katalog konumuna bakıyor. Böylece edge sıra numarası nöron kimliği gibi kullanılıyor; eşleşme tesadüfi veya hatalı olabilir.
+- Mevcut beyin panelindeki akış çizimi bu nedenle güvenilir kaynak-hedef nöron çizgisi değildir.
+- Kodda ayrı bir paintBancSomaMap(soma, regions) anatomik haritası var. Ancak mevcut getFlows() nesnesi gerçek hedef nöron indeksini taşımadığı için bu akışları doğru soma noktalarına bağlamak için önce veri sözleşmesi düzeltilmelidir.
+
+**Değerlendirme:** targetIndex:j hatası kaynak koddan doğrulandı. Gerçek hedef indeks flowT[j] olmalıdır. Soma koordinatı çizimi yapılırken koordinatların gerçekten soma olarak tanımlandığı veri sözlüğüyle doğrulanmalı; soma noktası sinaps konumu olarak adlandırılmamalıdır.
+
+### 4. Önerilen düşük riskli teknik çözüm
+
+1. **Ölçüm ekle:** Panel açılma süresi, buildBrainCache süresi, paintBrainActivity süresi, FPS, en uzun kare, rate slot eşleşme oranı, aktif hücre sayısı ve maksimum rate ölçülsün.
+2. **İlk hazırlığı parçala:** Büyük katalog döngüsü küçük partiler halinde requestIdleCallback veya requestAnimationFrame ile yürütülsün; desteklenmeyen ortamlarda zaman bütçeli fallback kullanılsın. Panel bu sırada açıkça "hazırlanıyor" durumu göstersin.
+3. **Statik/dinamik katmanı ayır:** Beyin arka planı ve statik soma noktaları bir kere çizilsin; her tick'te yalnızca değişen etkin hücre/akış katmanı güncellensin.
+4. **Aktif hücre listesini daralt:** Her çizimde tüm katalog yerine Worker'ın ürettiği etkin hücre listesi veya değişen rate slot'ları kullanılsın. Liste güncellemesi Worker mesajıyla atomik/sürüm kontrollü yapılsın.
+5. **Bağlantı sözleşmesini düzelt:** Akış kaydına açıkça sourceNeuronIndex ve targetNeuronIndex: flowT[j] alanları eklensin. Çizim bu indeksleri gerçek nöron kayıtlarına eşlesin; eski targetIndex alanı kullanımdan kaldırılırken tüketiciler kontrol edilsin.
+6. **Harita çizimini sınırla:** İlk etapta yalnızca en güçlü az sayıda akış, harita görünürken çizilsin. NaN/eksik koordinatlar atlanıp sayıları raporlansın. Soma işaretleri ile bağlantı çizgileri ayrı lejantta gösterilsin.
+
+### 5. Kabul testleri
+
+| Alan | Test | Kabul ölçütü |
+|---|---|---|
+| İlk açılış | Orta seviye mobil cihazda paneli 10 kez aç/kapat | Ana arayüz yanıt vermeye devam eder; uzun süreli kilitlenme/boş ekran olmaz |
+| İlk hazırlık | buildBrainCache süresini ve parçaları ölç | Tek senkron blokta tüm katalog hazırlığı yapılmaz; hazırlık durumu görünür |
+| Akıcılık | Panel açıkken 30 saniye FPS/long-frame ölç | Ortalama en az 30 FPS hedeflenir; 200 ms üzeri uzun kareler tekrarlamaz |
+| Etkinlik | Hareket girdisi yokken ve varken rate dağılımını kaydet | Worker sonuçları ilerler; eşleşen kaynak hücrelerde rate artışı varsa glow görünür, yoksa UI nedeni açıkça bildirir |
+| Eşleme | Katalog hücreleri için rateSlot eşleşmesini say | Eşleşme sayısı, toplam ve eksik kayıt sayısı UI/test raporunda tutarlı |
+| Bağlantı indeksi | Rastgele en az 100 akışta hedefi karşılaştır | Her targetNeuronIndex, flowT[edgeIndex] ile birebir aynı |
+| Soma konumu | Çizilen uçları NPZ soma XYZ ile karşılaştır | Dönüşüm toleransı içinde doğru nöronun soma noktasına düşer; eksik/NaN koordinat çizilmez |
+| Bilimsel etiket | UI ve lejant metinleri | Soma "soma", edge "bağlantı" olarak etiketlenir; sinaps koordinatı iddia edilmez |
+| Geriye uyum | Harita kapalı/açık ve Worker geç hazır senaryoları | Hata, sonsuz yükleme veya eski cache kullanımı olmaz |
+
+Performans hedefleri ilk ölçümden sonra cihaz sınıfına göre ayarlanabilir; 30 FPS bir başlangıç hedefidir, cihazda ölçülmüş mevcut performans iddiası değildir.
+
+### 6. Uygulama sırası ve kapsam
+
+- **Aşama A — Ölçüm ve görünür tanılama:** Önce yalnızca ölçüm; görsel davranış değiştirilmez.
+- **Aşama B — Donma azaltma:** Cache hazırlığını parçalama ve statik/dinamik çizimi ayırma.
+- **Aşama C — Etkinlik parlaması:** Ölçüm sonuçlarına göre rate aktarımı/eşik/alpha sorununu düzeltme.
+- **Aşama D — Gerçek bağlantı uçları:** Edge index/hedef nöron index ayrımını düzeltme ve soma projeksiyonu.
+- Her aşama ayrı preview ve ayrı kabul testiyle doğrulanmalı. Production'a geçiş için ayrıca açık kullanıcı onayı gerekir.
+
+**Bu inceleme sırasında:** Kaynak kod, README ve deployment değiştirilmedi. Bu bölüm yalnızca plan belgesine eklenmiştir.
