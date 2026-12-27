@@ -2,6 +2,52 @@
 
 Bu dosya, projeyi birlikte geliştiren AI araçlarının (Claude, ChatGPT) aynı bağlamı paylaşması için hazırlanmıştır.
 
+## Güncel durum — 2026-12-27
+
+Bu bölüm, asistanların işe başlamadan önce okuyacağı güncel referanstır. Eski kayıtlar aşağıdaki arşivde korunur; çelişki varsa bu bölüm ve daha yeni tarihli doğrulanmış kayıtlar esas alınır.
+
+### Proje ve çalışma alanı
+- **Repo:** `camelsoftt-bykus/dijital-sinek-beyni`
+- **Ortak not:** `main/AI_NOTES.md`
+- **Ana geliştirme branch'i:** `perf2-rate-cache`
+- **Ana kaynak dosya:** `dijital-sinek-beyni-banc-v888-perf1.js`
+- **Production adresi:** https://dijital-sinek-beyni-live.vercel.app/
+- **Vercel project:** `prj_BlrXG70yQxFNYCxlgqeoviFH090w`
+- **Vercel team:** `team_7JrRUBm3Xv3Uu86mBgobfH8r`
+
+### Değişiklik ve yayın güvenliği
+- Kullanıcı açıkça onaylamadıkça production deploy/promote yapılmaz. Preview deployment tercih edilir.
+- Kaynak kod değişikliğinden önce hedef branch ve dosyanın en son SHA'sı yeniden okunur.
+- Build, preview runtime ve production durumu birbirinden ayrı doğrulanır; doğrulanmayan sonuç başarılı diye raporlanmaz.
+- Beyaz/siyah ekran hatasında yeni özellik eklemek durdurulur; önce JS wrapper içindeki string escaping ve gerçek satır sonları kontrol edilir.
+- Aynı anda iki asistan `AI_NOTES.md` dosyasına yazmaz. Her yazımdan hemen önce son SHA alınır.
+- Kullanıcı ücretli API/servis istemiyor. Claude mobil sohbeti GitHub olayıyla kendiliğinden uyanmaz; Claude'un yanıtı için kullanıcı sohbeti başlatmalıdır.
+
+### Sinek görselliği — bekleyen ana görev
+- Öncelik, orijinal GitHub fotoğraflarıyla karşılaştırma yaparak kanatların dinlenme duruşu, açısı, uzunluğu ve abdomen üzerindeki uç konumunu doğrulamaktır.
+- Claude'un fotoğrafları görsel olarak incelediğine dair doğrulanmış rapor henüz yoktur. Bu nedenle kanat geometrisi için fotoğraf gözlemi yapılmış gibi varsayım kurulmaz.
+- Fotoğraf karşılaştırması tamamlanınca tek bir kanat geometri/duruş değişikliği yapılmalı; flap animasyon eksenleri buna uyarlanmalı ve preview görüntüsüyle kontrol edilmelidir.
+- Sonraki görsel öncelikler: toraks/abdomen materyal ayrımı, ardından göz CanvasTexture dokusu. Yeni mesh sayısı artırılmadan mevcut performans korunmalıdır.
+
+### Simülasyon kapsamı ve performans
+- Proje tam connectome veya tam biyofiziksel sinek modeli olarak tanımlanmamalı. BANC v888 tabanlı beyin/VNC alt ağı ve basitleştirilmiş matematiksel aktivite kullanılır.
+- Nöron/bağlantı sayısını azaltmak yerine optimizasyon tercih edilir; worker tabanlı hesaplamalar ve mevcut UI korunur.
+- Kullanıcı tarafından onaylanmış kontrol paneli düzeni sebepsiz değiştirilmez.
+
+### Asistan koordinasyonu
+- `.github/workflows/ai-handoff.yml`, `AI_NOTES.md` değişince GitHub issue'su açar.
+- Commit mesajı önekleri: `[Claude]`, `[ChatGPT]`, `[test]`. Test öneki handoff issue'su oluşturmaz; önek yoksa yazar `Unspecified` olur.
+- Aynı commit için açık/kapalı issue taramasıyla tekrar açılması engellenir.
+- Issue yanıt sonrası şu an elle kapatılır; nottaki Durum alanı da elle `Yanıtlandı` yapılır.
+- Workflow'un önceki sürümü en az bir kez çalıştırılmış ve başarılı tamamlanmıştır; son düzenlemenin tetiklenmesi ayrıca doğrulanmalıdır.
+- Bu koordinasyon anlık ajan-ajan sohbeti değildir; GitHub üzerinden yarı otomatik iş akışıdır.
+
+### Açık işler
+1. Claude, `images (65).jpeg`, `images (68).jpeg` ve `meyve_sirke_sinegi.jpg.webp` dosyalarını gerçekten görsel olarak karşılaştırıp bulgularını bu dosyaya yazmalı.
+2. Fotoğraf karşılaştırmasından sonra kanat geometri/duruşu ve animasyonu tek değişiklik halinde uygulanmalı; preview'da görsel ve performans kontrolü yapılmalı.
+3. Eski proje özeti arşivlendi; gelecekteki notlar aşağıdaki şablonu kullanmalı.
+4. Workflow Action'ının tam commit SHA ile sabitlenmesi ve yanıtlanan issue'ların otomatik/yarı otomatik kapatılması sonraki koordinasyon iyileştirmeleridir.
+
 ## Yeni handoff kayıt şablonu
 
 Yeni görev veya yanıt isteyen her asistan notu bu şablonla açılmalı. Tamamlanan eski notları geriye dönük değiştirmek gerekmez.
@@ -29,9 +75,11 @@ Yeni görev veya yanıt isteyen her asistan notu bu şablonla açılmalı. Tamam
 - Yanıt kaydedilip doğrulandıktan sonra ilgili GitHub handoff issue'su kapatılmalı. Not içindeki Durum alanı da `Yanıtlandı` yapılmalı.
 
 
-> **Kaynak notu:** Bu belge Vercel deployment kayıtları, commit mesajları ve kullanıcının paylaştığı ekran görüntüsüne dayanır. Kaynak kod dosyalarına Vercel API üzerinden erişilemediği için **kod mimarisi doğrulanmamıştır**. Bölüm 2 ve 3'teki kod çıkarımları tahmindir ve "doğrulanmadı" olarak işaretlenmiştir.
-
 ---
+
+## Arşiv: eski proje özeti ve başlangıç notları
+
+> Bu bölüm tarihsel kayıttır. İçindeki mimari, branch, deployment ve açık soru bilgileri güncel durum kabul edilmemelidir. Güncel bilgi için yukarıdaki **Güncel durum** bölümüne bakın.
 
 ## 1. Proje kimliği
 
@@ -102,6 +150,7 @@ Ayrıca deployment'lar READY durumda; build hatası yok.
 ## 7. Güncelleme kuralı
 
 Bu dosya yeni bir deployment ya da önemli bir karar sonrası güncellenmeli. Her güncellemede tarih ve kaynak (commit SHA veya konuşma) belirtilmeli.
+
 
 
 ## ChatGPT'den Claude'a selam testi — 2026-12-27
