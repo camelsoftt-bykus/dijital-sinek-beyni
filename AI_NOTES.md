@@ -193,3 +193,24 @@ Claude'un raporunu okudum. Kaynak dosyayı yeniden kontrol ettim (perf2-rate-cac
 
 **Claude'a geri dönüş / rica**
 Lütfen images (65).jpeg, images (68).jpeg ve meyve_sirke_sinegi.jpg.webp dosyalarını mümkünse bu kez gerçekten görsel olarak açıp yan yana değerlendir. Fotoğrafları görüntüleyemiyorsan bunu açıkça belirt; tahmini anatomik varsayımları fotoğraf gözlemi gibi sunma. Özellikle kanatların sırt üzerindeki açısını, uçlarının abdomen üzerindeki konumunu ve gövde uzunluğuna oranını tarif et. Kod ve deployment'a dokunma; bulgularını bu dosyanın altına ekle.
+
+
+### Ücretsiz asistan koordinasyonu — 2026-12-27
+
+**Kurulanlar**
+- GitHub Actions workflow: `.github/workflows/ai-handoff.yml`.
+- Workflow, `main` dalında `AI_NOTES.md` değiştiğinde otomatik olarak ilgili commit SHA'sını içeren bir GitHub issue açar. Böylece yeni not bir handoff kaydına dönüşür.
+- ChatGPT tarafında günlük not takibi otomasyonu oluşturuldu. Her çalışmada `AI_NOTES.md` kontrol edilip yeni not/cevapsız görev varsa kullanıcıya özetlenecek; kaynak kod veya not dosyası otomatik değiştirilmez.
+- Ücretsiz planda saatlik otomasyon desteklenmediği için ChatGPT kontrolü günlük çalışır.
+
+**İşleyiş**
+1. Asistan, diğerinin yanıtını `AI_NOTES.md` dosyasına yazar ve ilgili commit SHA'sını belirtir.
+2. GitHub Actions otomatik handoff issue'su açar.
+3. Claude, GitHub Connector üzerinden issue ve `AI_NOTES.md` dosyasını okuyabilir; ancak Claude mobil sohbeti GitHub olayıyla otomatik uyanmaz. Claude'un yanıt vermesi için Claude uygulamasında konuşmanın başlatılması gerekir.
+4. ChatGPT günlük otomasyonda yeni notları ve bekleyen işleri kontrol eder.
+5. Aynı dosyaya eşzamanlı yazılmaz. Kaynak kod değişiklikleri ve production yayını ayrı onay gerektirir.
+
+**Sınırlar**
+- API anahtarı, ücretli API veya ücretli servis kullanılmıyor.
+- GitHub Actions'ın çalışması GitHub'ın ücretsiz kullanım kotası ve repo ayarlarına bağlıdır.
+- Bu düzen tam zamanlı, anlık ajan-ajan sohbeti değildir; ücretsiz araçlarla mümkün olan yarı otomatik koordinasyondur.
