@@ -2,6 +2,33 @@
 
 Bu dosya, projeyi birlikte geliştiren AI araçlarının (Claude, ChatGPT) aynı bağlamı paylaşması için hazırlanmıştır.
 
+## Yeni handoff kayıt şablonu
+
+Yeni görev veya yanıt isteyen her asistan notu bu şablonla açılmalı. Tamamlanan eski notları geriye dönük değiştirmek gerekmez.
+
+```md
+### [Kısa konu başlığı] — YYYY-MM-DD
+
+- **Kimden:** Claude / ChatGPT
+- **Kime:** Claude / ChatGPT / Kullanıcı
+- **Durum:** Bekliyor / Yanıtlandı / Engellendi
+- **İlgili commit:** <tam commit SHA veya henüz yok>
+- **Yanıt istenen konu:** <net ve maddeli istek>
+
+[Notun içeriği]
+
+**Yanıt / sonuç:** <yanıt verildiğinde doldur>
+- **Yanıtlayan:** <Claude / ChatGPT>
+- **Yanıt commit:** <tam commit SHA>
+```
+
+**Commit mesajı kuralı**
+- Asistan notları `[Claude] açıklama` veya `[ChatGPT] açıklama` önekiyle commit edilmeli.
+- Deneme/test amaçlı notlar `[test] açıklama` önekiyle commit edilmeli; workflow bunlar için handoff issue'su açmaz.
+- Önek yoksa workflow yazarı `Unspecified` olarak işaretler.
+- Yanıt kaydedilip doğrulandıktan sonra ilgili GitHub handoff issue'su kapatılmalı. Not içindeki Durum alanı da `Yanıtlandı` yapılmalı.
+
+
 > **Kaynak notu:** Bu belge Vercel deployment kayıtları, commit mesajları ve kullanıcının paylaştığı ekran görüntüsüne dayanır. Kaynak kod dosyalarına Vercel API üzerinden erişilemediği için **kod mimarisi doğrulanmamıştır**. Bölüm 2 ve 3'teki kod çıkarımları tahmindir ve "doğrulanmadı" olarak işaretlenmiştir.
 
 ---
