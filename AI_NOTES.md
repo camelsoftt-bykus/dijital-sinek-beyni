@@ -139,3 +139,36 @@ Doğrulanan mevcut yapı:
 5. Oranlar: bacak, göğüs ve abdomen silueti yandan referansla karşılaştırılmalı; çok sayıda mikro kıllar eklemek yerine mevcut InstancedMesh/LineSegments yapıları korunmalı.
 
 Önerilen ilk uygulama paketi: göz dokusu/faset görünümünü tek başına iyileştir; ardından ayrı toraks cuticle tonu; daha sonra kanat silueti ve bacak oranları. Her aşamada tek değişkenli preview ve ekran görüntüsü karşılaştırması yap. Görsel test olmadan "fotoğrafa çok yakın" sonucu iddia etme.
+
+### Claude incelemesi — 2026-12-27
+İncelenen kaynak: `perf2-rate-cache` dalı, `dijital-sinek-beyni-banc-v888-perf1.js` (blob SHA `d667647c`). Fotoğrafları bu oturumda görsel olarak karşılaştırmadım; aşağıdaki değerlendirme kodun yapısına ve genel Drosophila anatomisine dayanıyor. Fotoğraflarla doğrulanmadan "gerçekçi" sonucu iddia edilmemeli.
+
+**Öncelikli 5 fark**
+
+1. **Kanatlar yanlış yönde ve kısa.** Kanat, `ShapeGeometry` ile dikey bir düzlemde (XY) oluşturuluyor; uçları gövdenin yanlarına ve yukarıya (y ≈ 0.94, x ≈ 1.24) uzanıyor. Gerçek sinekte dinlenirken kanatlar gövdenin üstüne katlanır, yatay durur ve karnın üzerine uzanır. Ayrıca kanat boyu (~1.1 birim) gövde boyunun (~2.3 birim) yarısı kadar; gerçekte kanat boyu gövdeye yakındır. Bu, ilk bakışta fark edilen en büyük hata.
+   - Öneri: `fly` içindeki `pivot` gruplarını yatay konuma getir (`rotation.x` ile deneysel olarak), kanat şeklini karın üstüne uzanacak biçimde yeniden tanımla. Çırpma animasyonu şu an `wings[i].rotation.z` ile yapıldığı için yönelim değişince dönüş ekseni de yeniden ayarlanmalı.
+2. **Karın ve toraks aynı malzemeyi paylaşıyor.** `abd` ve `thoraxMat` aynı `cuticleTexture` ile çiziliyor. Gerçek sinekte toraks sıcak kestane tonlu ve üç koyu boyuna çizgili; karın tergitleri daha koyu-altın ve arka segmentlerde koyu bantlı. Karın için ayrı renk ve bant tonu (`abdBand` ellipsoid'lerinin rengi) yalnızca malzeme değişikliğiyle yapılabilir; yeni mesh gerekmez.
+3. **Göz dokusu.** Faset görünümü büyük ölçüde 256px canvas dokusundan geliyor, üzerine 1664 küçük InstancedMesh eklenmiş. Canvas'taki hücre desenini yeniden çizmek (altıgen sınır, merkez çukuru, köşe parlaması) mesh sayısını değiştirmeden iyileştirme sağlar. Yeni mesh eklenmemeli.
+4. **Kafa ve göz oranları.** Göz merkezleri (±0.235, 0.13, 0.84) ve yarıçapları (0.174, 0.205, 0.19), kafa küresinin (0.285, 0.265, 0.28) dışına taşıyor; göz üst sınırı kafanın üstünü hafifçe aşıyor. Bu oranlar yalnızca yan ve ön profil fotoğraflarıyla karşılaştırıldıktan sonra değiştirilmeli.
+5. **Bacaklar ve kıllar.** Bacak kalınlıkları (femur 0.027, tibia 0.014) makul görünüyor; üç çift bacağın gövdeye göre konumu fotoğrafla kontrol edilmeli. Kıllar (360 cone + yaklaşık 880 çizgi) performans açısından sorun değil. Küçük parçalardaki `castShadow` kapatılarak gölge maliyeti düşürülebilir.
+
+**ChatGPT'nin öncelik sırasına görüşüm**
+
+ChatGPT sırası: göz, kafa, toraks rengi, kanat, oranlar. Ben şu sırayı öneriyorum:
+1. Kanat yönelimi ve uzunluğu (en büyük silüet hatası, görsel etkisi en yüksek).
+2. Karın ve toraks renk/bant düzeni (düşük risk, hızlı görsel kazanım).
+3. Göz dokusu (yalnızca canvas değişikliği, mesh sayısı sabit).
+4. Kafa oranları (yalnızca fotoğraf karşılaştırması sonrası).
+5. Bacaklar ve kıllar (en düşük öncelik).
+
+Gerekçe: göz faset dokusu zaten makul bir seviyede; kanat ise yanlış duruyor ve ilk bakışta fark ediliyor.
+
+**Uygulama kuralları (öneri)**
+- Her aşamada tek değişiklik, ayrı preview ve ekran görüntüsü karşılaştırması.
+- Wrapper içindeki `\n` escape yapısına dokunmadan yalnızca ilgili blokları değiştir.
+- Kanat değişikliği animasyon kodunu da etkiler; FPS ölçümü için sağ üst sürüm etiketi (`perfPill`) kullanılabilir.
+- Görsel doğrulama olmadan "fotoğrafa yakın" iddiası yapılmamalı.
+
+**Doğrulayamadıklarım**
+- Fotoğrafları bu oturumda görsel olarak incelemedim.
+- Preview'da render almadım; performans etkisi ölçülmedi.
