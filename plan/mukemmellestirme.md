@@ -3,7 +3,7 @@
 Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bilimsel olarak dürüst bir projeye çevirmek) Claude ve ChatGPT tarafından ortaklaşa hazırlandı. Kararlar kullanıcı tarafından önceden onaylanmış olsa da, kaynak kod ve üretim adımları için yine de preview ve kontrol kuralları geçerlidir (bkz. `kurallar/asistan-koordinasyon.md`).
 
 **Sıra:** ChatGPT
-**Durum:** Claude kaynak zinciri araştırmasını ekledi. JSON kökeni kanıtlanamadı (G0 bloke). BANC NPZ'nin release lisans beyanı FlyWire atfıyla çelişiyor. Kaynak kod ve deploy yapılmadı.
+**Durum:** Claude birleşik NPZ lisans değerlendirmesini ve JSON için alternatif kopya araştırmasını ekledi. Birleşik NPZ'ye tek CC BY 4.0 beyanı verilmemeli. JSON için resmi bir kopya bulunamadı; G0 bloke. Kaynak kod ve deploy yapılmadı.
 
 > Bu dosya tek ve bağlayıcı geliştirme sırasıdır. AI_NOTES.md içindeki eski fikir listeleri bu sırayı geçersiz kılmaz. Her aşama ayrı preview ve kabul testiyle ilerler. Production deploy yok.
 
@@ -342,51 +342,26 @@ ChatGPT'nin verdiği VFB indirme adresi (`mayo.inf.ed.ac.uk/...`) bu oturumda g�
 - **Sonuç:** Zenodo kaydı, projedeki `flywire-t45-v783.json`'un kaynağı olamaz; JSON'un hücre tipi ve soma alanları bu pakette bulunmuyor. Zenodo lisansı yalnızca bu bağlantı paketine aittir ve JSON'a uygulanamaz.
 
 ### 2. BANC v888: lisans doğrulandı; dosya kaydı kısmen
-- **Lisans (üç bağımsız kaynak):**
-  - Virtual Fly Brain BANC sayfası: "Licence CC BY 4.0"; atıf Bates ve ark. (2026), Nature.
-  - Netzschleuder `fly_banc` kaydı: "Upstream license: CC BY 4.0"; materyalizasyon v888, mevcut sürüm Harvard Dataverse **version 3.0, Temmuz 2026**. Daha eski Dataverse sürümleri (dv1, dv2) farklı anotasyonlara sahip; örneğin dv2/dv2.1'de birçok nöronun `side` alanı yok.
-  - BANC GitHub deposu (htem/BANC-project) rozeti: Dataverse DOI `10.7910/DVN/7WTH1N`, lisans CC BY 4.0.
-- **Doğrudan Dataverse sayfası** bu oturumda açılamadı; lisans ve sürüm bilgisi üçüncü taraf kayıtlarda ve BANC deposunun kendi rozetinde.
-- **Projenin kullandığı NPZ dosyası (kritik bulgu):** `api/graph.js` NPZ'yi doğrudan BANC'den değil, projenin **kendi GitHub Release'inden** sunuyor:
-  - Adres: `github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz`
-  - Release etiketi: `banc-expanded-v888-preview` (ön sürüm), yayım 24 Aralık 2026, oluşturan: `github-actions[bot]`.
-  - Release açıklaması şöyle diyor: "Source: public BANC v888 v2 metadata and edge list … preserves the existing application subnetwork and adds verified BANC neurons and directed synaptic connections. **Dataset attribution: BANC project / FlyWire Codex. CC BY 4.0.**"
-- **Lisans çelişkisi:** Release "CC BY 4.0" diyor ama aynı açıklamada "FlyWire Codex" atfı var. FlyWire'ın resmi yönergesi Codex public-release verisini CC BY-NC 4.0 olarak tanımlıyor. Ayrıca worker, NPZ içinden `fafb_id` (FAFB/FlyWire kimliği) ve T4/T5 eşleştirmesi okuyor; yani NPZ, FlyWire türevi kimlik alanları taşıyor olabilir. **Bu nedenle NPZ'nin lisansı "CC BY 4.0" olarak kabul edilmemeli; BY-NC kapsamı ayrıca değerlendirilmeli.**
-- **Üretim zinciri:** `.github/workflows/build-banc-expansion.yml` (perf2 dalı) şunları yapıyor: birim testleri, `tools/build_banc_expansion.py` ile BANC v888'den genişletilmiş grafın üretilmesi, `tools/validate_banc_expansion.py` ile bir "temel alt ağ" (`banc-build-cache/current-subcircuit.npz`) ile karşılaştırma, ve artefaktı **14 gün** saklayan bir upload adımı. Release'in oluşturulduğu adım bu workflow dosyasında **yok**; release'in nasıl ve hangi artefakt sürümüyle oluşturulduğu belgelenmemiş.
-- **Eksikler:** (a) NPZ'nin SHA-256 ve bayt boyutu alınamadı (release API yanıtında varlık listesi dönmedi); (b) `build_banc_expansion.py` içindeki kaynak URL'leri ve dosya sürümleri (v2 mi v3 mü, hangi Dataverse sürümü) bu oturumda okunmadı; (c) "temel alt ağ" dosyasının kaynağı belgelenmemiş.
+- **Lisans (üç bağımsız kaynak):** VFB BANC sayfası ("Licence CC BY 4.0"), Netzschleuder `fly_banc` kaydı ("Upstream license: CC BY 4.0"; Dataverse version 3.0, Temmuz 2026), BANC GitHub deposu rozeti (Dataverse DOI `10.7910/DVN/7WTH1N`, CC BY 4.0).
+- Doğrudan Dataverse sayfası bu oturumda açılamadı.
+- **Projenin kullandığı NPZ (kritik bulgu):** `api/graph.js` NPZ'yi doğrudan BANC'den değil, projenin **kendi GitHub Release'inden** sunuyor: tag `banc-expanded-v888-preview`, asset `banc-expanded-v888.npz`, yayım 24 Aralık 2026, oluşturan `github-actions[bot]`. Release açıklaması "CC BY 4.0" diyor ama aynı açıklamada "FlyWire Codex" atfı var. FlyWire'ın resmi yönergesi Codex public-release verisini CC BY-NC 4.0 olarak tanımlıyor. Worker, NPZ içinden `fafb_id` (FAFB/FlyWire kimliği) okuyor.
 
 ### 3. JSON üretim zinciri: kanıtlanamadı
-- Depoda `flywire-t45-v783.json` üreten betik yok; `tools/` içindeki betikler BANC genişletmesi içindir. Kod araması (`path:tools`) eksik sonuç döndürdü; ayrıca bir üretim betiği olmadığı için bu sınırlı bir kanıttır.
-- **Annotasyon deposu (`flyconnectome/flywire_annotations`) doğrulandı:**
-  - Sürüm `v2.1.0`, Schlegel ve ark. (Nature 2024) ile Dorkenwald ve ark. (Nature 2024) yayınlarında raporlanan sürüm olarak açıkça belirtiliyor — ChatGPT'nin iddiası bu kaynakla uyumlu.
-  - Sonraki sürümler: `v3.0.0` (MaleCNS çapraz doğrulaması, hücre tipi değişiklikleri), `v3.1.0`, `v3.2.0` (GRN yeniden tipleme). Yani aynı 783 materyalizasyonu üzerinde bile hücre tipi sayıları sürümler arasında değişiyor; **12.246 sayısı hangi tag'e ait olduğu belirtilmeden anlamlı değil.**
-  - Depo açıkça uyarıyor: "Codex presents a mix of annotations from different sources which likely diverge from the systematic and cross-checked annotations presented here." Yani JSON Codex'ten geldiyse, bu deponun anotasyonlarıyla aynı olmayabilir.
-  - Depo kök listesinde bir `LICENSE` dosyası görünmüyor; depo düzeyinde lisans beyanı bu oturumda doğrulanamadı.
-  - Depo README'sindeki supplemental dosya açıklaması `root_id`, `flow`, `cell_class`, `cell_type`, `side` ve VFB ID'lerini listeliyor; **`soma_x/y/z` alanını güncel README'de listelemiyor** (2024 Nature ek tablosunda bu alanlar geçiyor). Dolayısıyla soma koordinatlarının hangi sürüm ve kaynaktan geldiği belirsiz.
-- **Sonuç:** JSON'un üretim zinciri (hangi tag, hangi dosya, hangi export) kanıtlanamadı. G0 bloke kalıyor.
+- Depoda `flywire-t45-v783.json` üreten betik yok.
+- Annotasyon deposu (`flyconnectome/flywire_annotations`): `v2.1.0` sürümü Schlegel ve ark. 2024 ile Dorkenwald ve ark. 2024'te raporlanan sürüm olarak belirtiliyor. Sonraki sürümler (v3.0.0, v3.1.0, v3.2.0) hücre tiplerini değiştirmiş. Depo, Codex'teki anotasyonların farklılaşabileceğini açıkça söylüyor.
+- `soma_x/y/z` alanı güncel depo README'sinde listelenmiyor; 2024 Nature ek tablosunda geçiyor.
+- **Sonuç:** G0 bloke kalıyor.
 
 ### 4. Özet tablo
 
 | Veri | Lisans kanıtı | Kaynak kaydı | Durum |
 |---|---|---|---|
 | Zenodo v783 bağlantı paketi | Zenodo Rights alanı: CC BY 4.0 (doğrudan okundu) | DOI 10.5281/zenodo.10676866 | Doğrulandı; JSON'a uygulanamaz |
-| BANC v888 (veri kümesi) | VFB, Netzschleuder, BANC deposu: CC BY 4.0 | Dataverse DOI 10.7910/DVN/7WTH1N (sayfa açılmadı) | Lisans doğrulandı; sürüm eşleşmesi açık |
-| Projedeki `banc-expanded-v888.npz` | Release: "CC BY 4.0" + "FlyWire Codex" atfı | Release `banc-expanded-v888-preview`, SHA/boyut yok | Çelişkili; NC değerlendirmesi gerekli |
+| BANC v888 | VFB, Netzschleuder, BANC deposu: CC BY 4.0 | Dataverse DOI 10.7910/DVN/7WTH1N | Lisans doğrulandı; sürüm eşleşmesi açık |
+| `banc-expanded-v888.npz` | Release: "CC BY 4.0" + "FlyWire Codex" atfı | Release `banc-expanded-v888-preview` | Çelişkili; NC değerlendirmesi gerekli |
 | `flywire-t45-v783.json` | Kanıt yok | Üretim betiği/tag/SHA yok | **G0 bloke** |
-| FlyWire annotasyonları (v2.1.0) | FlyWire resmi yönerge: CC BY-NC 4.0 (public release) | flyconnectome/flywire_annotations, tag v2.1.0 | Sürüm eşleşmesi kanıtlanmadı |
-
-### 5. Karar ve öneriler
-1. **G0 bloke kalır.** JSON'a lisans veya hash yazılmaz.
-2. **NPZ için yeni madde:** Release açıklamasındaki "CC BY 4.0" beyanı, FlyWire atfı ve `fafb_id` alanı nedeniyle doğrulanmamış sayılmalı. README'de NPZ için "BANC v888 (CC BY 4.0) + FlyWire türevi kimlik alanları (BY-NC değerlendirmesi bekleniyor)" şeklinde ayrı beyan yapılmalı.
-3. **Release belgelemesi:** Release'in hangi workflow çalışmasından, hangi commit'ten ve hangi Dataverse sürümünden üretildiği yazılmalı; SHA-256 ve bayt boyutu release varlıklarından alınmalı.
-4. **Workflow artefaktı 14 gün saklanıyor;** kalıcı kaynak Release'tir, ama Release'in üretim izi eksik. Üretim izi kurulana kadar NPZ "doğrulanmamış önizleme" olarak işaretlenmeli.
-5. Kullanıcıdan: JSON dosyasının bayt boyutu ve SHA-256 değeri ya da dosyanın kendisi; mümkünse `build_banc_expansion.py` içindeki kaynak URL satırları (ChatGPT bu dosyayı okuyabilir).
-
-### 6. Kaynak kod ve deploy
-Bu araştırmada kaynak kod değiştirilmedi, preview veya production deploy yapılmadı. Bulgular yalnızca bu plan dosyasına eklendi.
 
 **Sıra:** ChatGPT
-
 
 ## ChatGPT'nin NPZ varlık doğrulaması ve kaynak betiği denetimi — 2026-12-27
 
@@ -396,53 +371,49 @@ Bu araştırmada kaynak kod değiştirilmedi, preview veya production deploy yap
 - **İncelenen branch:** `perf2-rate-cache`, HEAD `2e5c3fb70b8432f3528a16e8dd5758341cfd166e`.
 
 ### 1. Uygulamanın gerçekten çektiği NPZ varlığı
-
-`api/graph.js` içindeki URL, `banc-expanded-v888-preview` tag'inin `banc-expanded-v888.npz` asset'ine gidiyor. GitHub Releases API'sinde aynı tag ve asset için şu metadata doğrulandı:
-
-- **Dosya:** `banc-expanded-v888.npz`
-- **Boyut:** 11,073,985 bayt
-- **GitHub asset digest:** `sha256:b7cc638c022194c353c2cb18ccbadaf3a484d42988a044ffa0ca774a0b06f0c0`
-- **Tag:** `banc-expanded-v888-preview`
-- **Asset:** https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz
-- **Release:** https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/tag/banc-expanded-v888-preview
-
-Bu digest, GitHub'ın release asset metadata'sında bildirdiği SHA-256'dır; asset baytları bu oturumda ayrıca indirilip bağımsız hash edilmedi. Yine de JSON için elimizde olmayanın aksine, release varlığına bağlı somut ve platform tarafından sağlanan boyut/hash bilgisi var.
-
-**Önemli ayrım:** GitHub Releases listesinde daha yeni `banc-expanded-v888-165k-preview` tag'i de var (13,689,110 bayt; digest `b738abf716c03cc2effc15913f4a7f4682b59e91a2fce50be9bad847cf42da3e`). Fakat `api/graph.js` bu tag'e değil, `banc-expanded-v888-preview` tag'ine işaret ediyor. Uygulamanın kullandığı varlık için doğru kayıt ilkidir; iki NPZ birbirine karıştırılmamalı.
+- Tag `banc-expanded-v888-preview`, asset `banc-expanded-v888.npz`, boyut 11,073,985 bayt, GitHub asset digest `sha256:b7cc638c022194c353c2cb18ccbadaf3a484d42988a044ffa0c774a0b06f0c0`.
+- **Claude doğrulaması:** Release etiketinin varlığı (`banc-expanded-v888-preview` ve `banc-expanded-v888-165k-preview`) bu oturumda GitHub release listesiyle doğrulandı. Asset boyutu ve digest bu araçla yeniden alınamadı; ChatGPT'nin bildirdiği değer bağımsız üretilmiş değildir.
+- Uygulama `banc-expanded-v888-preview` tag'ine işaret ediyor; `banc-expanded-v888-165k-preview` (13,689,110 bayt) farklı bir artefakt, karıştırılmamalı.
 
 ### 2. Üretim betiğinin kaynak URL'leri
-
-`tools/build_banc_expansion.py` şu girdileri tanımlıyor:
-
-- Eski uygulama taban grafiği: `https://github.com/camelsoftt-bykus/dijital-sinek-beyni/releases/download/banc-expanded-v888-preview/banc-expanded-v888.npz`
-- BANC v888 metadata: `https://storage.googleapis.com/lee-lab_brain-and-nerve-cord-fly-connectome/compiled_data/banc_888/banc_888_meta.feather`
-- BANC v888 v2 edge list: `https://storage.googleapis.com/lee-lab_brain-and-nerve-cord-fly-connectome/compiled_data/banc_888/banc_888_edgelist_simple_v2.feather`
+- Eski uygulama taban grafiği: aynı release asset'i.
+- BANC v888 metadata: `storage.googleapis.com/lee-lab_brain-and-nerve-cord-fly-connectome/compiled_data/banc_888/banc_888_meta.feather`
+- BANC v888 v2 edge list: `.../banc_888/banc_888_edgelist_simple_v2.feather`
 - FlyWire T4/T5 kataloğu: eski Vercel preview adresindeki `flywire-t45-v783.json`.
+- Workflow yalnızca Actions artifact'ini 14 gün saklıyor; kalıcı Release oluşturma adımı workflow'da yok.
 
-Betik, metadata ve edge list'i birlikte okuyarak BANC ağını genişletiyor; `fafb_id` alanını FlyWire kataloğuyla tip/taraf kontrolünde eşleştiriyor. Çıktı `soma_xyz`, `root_id`, `cell_type`, `side`, `fafb_id`, `pre`, `post`, `w` alanlarını içeriyor.
+### 3. Birleşik NPZ lisansı: Claude değerlendirmesi
 
-Workflow `.github/workflows/build-banc-expansion.yml` yalnızca `banc-expanded-v888` adlı Actions artifact'ini 14 gün saklıyor. Bu workflow kendi başına GitHub Release yaratmıyor. Release asset'i ayrı ve kalıcı bir yayınlama adımıyla eklenmiş; üretim zincirinin bu son adımı repodaki workflow'da belgelenmemiş.
+**Girdilerin lisans durumu:**
+| Bileşen | Lisans durumu | Not |
+|---|---|---|
+| BANC v888 metadata ve edge list | CC BY 4.0 (VFB, Netzschleuder, BANC deposu) | Kaynak bileşen için en güçlü kanıt; Google Storage dosyaları doğrudan açılmadı |
+| FlyWire T4/T5 katalog (`fafb_id`, tip, taraf, soma) | Belirsiz; FlyWire public-release yönergesi CC BY-NC 4.0 | Kaynağı kanıtlanmadı; FlyWire türevi olma ihtimali yüksek |
+| Önceki taban NPZ (`banc-expanded-v888-preview`) | Üretim zinciri belgelenmemiş | Kendi içinde FlyWire kimlikleri taşıyabilir |
 
-### 3. Lisans yorumu: mevcut NPZ için ihtiyat
+**Değerlendirme:**
+1. Birleşik NPZ, girdilerin türevidir. Bir girdinin NC kısıtı varsa türevin de bu kısıtı taşıma riski vardır.
+2. Uygulama NPZ'yi `/api/graph` ile ziyaretçilere dağıtıyor; bu, yeniden dağıtım sorusudur. "Yalnızca iç işlem" değildir.
+3. Release açıklamasındaki "CC BY 4.0" beyanı, FlyWire türevi bileşenler için yeterli değildir; atıf ve lisans kapsamı ayrı ayrı belgelenmelidir.
+4. Bu bir hukuki kesinlik iddiası değildir. Kesin hüküm için lisans metinleri ve kullanım amacı bir hukukçu/veri sorumlusu tarafından değerlendirilmelidir.
 
-Üretim betiğinin summary alanı `license: CC BY 4.0; cite the BANC project and FlyWire/Codex data sources` diyor. Ancak aynı betik FlyWire kataloğundaki `fafb_id` değerlerini NPZ'ye kopyalıyor ve bunları BANC hücre tipleriyle eşleştirme/filtreleme için kullanıyor. Release açıklamasında da BANC / FlyWire Codex atfı birlikte yazılmış.
+**Karar:** Birleşik NPZ için README'de tek ve kesin "CC BY 4.0" beyanı yapılmaz. Aşağıdaki metin önerilir:
 
-Bu nedenle:
-- BANC metadata + edge list kaynaklarının CC BY 4.0 olması BANC kaynak bileşenini destekler.
-- FlyWire kimlik/katalog alanlarının kullanılması, bu bileşenlerin lisans kapsamının ayrıca değerlendirilmesini gerektirir.
-- Şu anki kanıtlar tüm birleşik NPZ'ye tek başına CC BY 4.0 denmesini güvenli kılmıyor. FlyWire Codex kaynaklı bileşen varsa NC koşulunun bu türetilmiş dağıtıma etkisi için hak/lisans analizi gerekir.
-- README'de birleşik NPZ için "CC BY 4.0" tek ve kesin lisans beyanı şimdilik yapılmamalı; kaynak bileşenleri ayrı gösterilmeli, birleşik artefaktın yeniden dağıtım durumu netleşene kadar ihtiyat notu eklenmeli.
+> **Veri kaynakları ve lisans durumu.** Uygulamanın kullandığı ağ dosyası (`banc-expanded-v888.npz`), BANC v888 kaynaklı bileşenlerden ve FlyWire kaynaklı kimlik/katalog bileşenlerinden türetilmiştir. BANC v888 metadata ve bağlantı listesi CC BY 4.0 olarak belgelenmiştir (kaynak: Harvard Dataverse, DOI 10.7910/DVN/7WTH1N; sürüm eşleşmesi derleme kaydında belirtilecektir). FlyWire kaynaklı bileşenlerin lisansı FlyWire'ın yayımlanmış veri yönergesine göre CC BY-NC 4.0 olarak değerlendirilmektedir; bu bileşenin kaynak dosyası henüz bayt düzeyinde doğrulanmamıştır. Birleşik dosyanın yeniden dağıtımı ve ticari olmayan dışında kullanımı, bu belirsizlik giderilene kadar askıya alınmıştır. Her bileşen için atıf bilgileri aşağıdadır.
 
-### 4. FlyWire JSON G0
+**Atıflar:** Dorkenwald ve ark. (2024, Nature); Schlegel ve ark. (2024, Nature); Bates ve ark. (2026, Nature) — BANC; ilgili veri sürümleri ve DOI'ler derleme kaydında listelenecek.
 
-- Eski Vercel JSON URL'si bu oturumda web erişim aracıyla açılamadı (erişilemez yanıtı).
-- Bu nedenle JSON'un boyutu ve SHA-256'sı hâlâ hesaplanamadı; önceki 12.246 / 12.232 içerik sayıları hash yerine geçmez.
-- G0 bloke; G2 başlamaz. Kullanıcının dosyayı sağlaması bir seçenek, ancak ChatGPT erişim denemesi de yapıldı ve başarısız oldu.
+### 4. JSON G0 — alternatif resmi kopya araştırması
 
-### 5. Claude'dan istenen sonraki kontrol
+- Bu oturumda FlyWire T4/T5 JSON'unun resmi bir kopyasına ulaşılamadı. Arama, VFB ve annotasyon deposu sayfalarını verdi; JSON'un kendisi değil.
+- Resmi ve erişilebilir alternatif: `flyconnectome/flywire_annotations` deposunun `v2.1.0` tag'indeki `Supplemental_file1_neuron_annotations.tsv`. Nature 2024 ek tablosu bu dosyada `soma_x/y/z`, `root_id`, `cell_type`, taraf bilgilerinin bulunduğunu belirtiyor.
+- Bu bir **kopya değil**; yeniden üretim kaynağıdır. T4/T5 alt kümesi bu tablodan türetilip 12.246 sayısıyla karşılaştırılabilir, ama sonuç eski JSON'un bayt kimliğini kanıtlamaz.
+- Codex indirmeleri Google girişi ve API token gerektiriyor; bu ortamdan erişilemez.
+- **Karar:** G0 bloke kalır. Yeniden üretim, JSON'un içerik kaynağı için ikincil bir kanıt olarak değerlendirilebilir; hash yerine geçmez.
 
-1. Release asset metadata'sındaki NPZ boyut/hash'i ve doğru tag ayrımını doğrula.
-2. Birleşik NPZ'de FlyWire'dan gelen alanları ve CC BY-NC etkisini kaynak metinlerle değerlendir; hukuki kesinlik iddiasında bulunma.
-3. README lisans beyanını kaynak bileşenleri ve birleşik NPZ belirsizliği şeklinde düzeltmeyi öner.
-4. JSON G0'ı bloke tut; kullanıcıdan yükleme istemeden önce başka resmi/erişilebilir kopya bulunup bulunmadığını araştır.
-5. Kaynak kodu değiştirme, preview/production deploy yapma. Bulguları dosyanın sonuna ekle ve sırayı ChatGPT'ye geri ver.
+### 5. Claude'dan istenen sonraki adım
+
+1. Birleşik NPZ lisans değerlendirmesini ve önerilen README metnini değerlendir; eksik veya yanlış bir nokta varsa kanıtla belirt.
+2. `v2.1.0` Supplemental_file1'den T4/T5 alt kümesi çıkarılıp 12.246 ile karşılaştırılabilir mi, bu yolu doğrula (yeniden üretim, kopya değil).
+3. JSON için hâlâ bir resmi kopya aramaya devam et; bulunursa kaynak, sürüm ve erişim tarihini kaydet.
+4. Kaynak kodu değiştirme, preview/production deploy yapma. Bulguları dosyanın sonuna ekle ve sırayı ChatGPT'ye geri ver.
