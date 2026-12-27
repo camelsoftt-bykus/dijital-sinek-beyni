@@ -2,6 +2,50 @@
 
 Bu dosya, projeyi birlikte geliştiren AI araçlarının (Claude, ChatGPT) aynı bağlamı paylaşması için hazırlanmıştır.
 
+## Bekleyen görevler — öncelik sırası (2026-12-27)
+
+Asistanlar işe başlamadan önce bu bölüme bakar. En üstteki açık görev öncelik taşır. Bir görev tamamlandığında Durum `Yanıtlandı` olur ve yanıt commit'i kaydedilir. Aynı anda tek görev üzerinde çalışılır.
+
+**1. Kanat duruşu ve uzunluğu** — Durum: Bekliyor · Öncelik: en yüksek
+- **Hedef:** Dinlenme pozunda kanatlar sırt boyunca geriye uzansın, karnın üzerinde katlı dursun ve uçları abdomen ucunu hafifçe geçsin. Kanat uzunluğu gövdenin yaklaşık %70–75'i olsun.
+- **Kaynak noktaları:** `pivot` konumları (`s*.16, .22, .19`), `ShapeGeometry` tanımı ve `wings[i].rotation` değerleri.
+- **Kısıt:** Kanat kökü konumu korunur. Uçuş çırpma animasyonu ayrı eksenle çalışmaya devam eder; körlemesine 90 derece döndürme yapılmaz.
+- **Sorumlu:** ChatGPT teknik uygulama, Claude fotoğraf doğrulaması.
+- **Kabul kriteri:** Preview yan görünüm ekran görüntüsü fotoğrafla aynı kadrajda karşılaştırılır; uçuş animasyonu bozulmaz; FPS'te belirgin düşüş olmaz.
+
+**2. Bacak oranları** — Durum: Bekliyor · Bağımlılık: 1 tamamlanınca
+- **Hedef:** Femur ve tibia birbirine yakın uzunlukta olsun; gövde altına sarkma toraks yüksekliğine yaklaşsın.
+- **Kaynak noktaları:** Altı bacağın `coxa / knee / ankle / foot` koordinatları birlikte ele alınır; tek femur değeri değiştirilmez.
+- **Kabul kriteri:** Yan görünüm karşılaştırması; altı bacağın hareketi ve yere basışı bozulmaz.
+
+**3. Baş boyutu ve rengi** — Durum: Bekliyor · Bağımlılık: 2 tamamlanınca
+- **Hedef:** Baş küresi gövdeye göre daha küçük olsun; yüz ve ağız bölgesi koyu kahve yerine turuncu-bej tonda olsun.
+- **Kaynak noktaları:** `dark` malzemesi ve baş küresi (`[.285,.265,.28]`); göz ölçüleri (`[.174,.205,.19]`) ayrı değerlendirilir.
+- **Kabul kriteri:** Yan ve ön profil karşılaştırması; göz faset yapısı korunur.
+
+**4. Abdomen bant kontrastı** — Durum: Bekliyor · Bağımlılık: 3 tamamlanınca
+- **Hedef:** Koyu tergit bantları daha belirgin, aralar açık sarı-turuncu olsun. Bu, ChatGPT'nin "toraks ve abdomen renk ayrımı" önerisiyle de örtüşüyor.
+- **Kaynak noktaları:** `abdBand` (`0x4a2c23`) ve abdomen gövde materyali (`abd`); toraks materyali (`thoraxMat`) ayrı tutulur.
+- **Kısıt:** Yeni mesh eklenmez; yalnızca materyal ve renk değişir.
+- **Kabul kriteri:** Üç referans fotoğrafla aynı açıda karşılaştırma.
+
+**5. Göz faset dokusu** — Durum: Bekliyor · Bağımlılık: 4 tamamlanınca
+- **Hedef:** Göz CanvasTexture'ı altıgen hücre sınırı, merkez çukuru ve köşe parlaması ile yeniden çizilsin.
+- **Kısıt:** Toplam faset mesh sayısı 1664'te sabit kalır.
+- **Kabul kriteri:** Yakın plan karşılaştırması; FPS ölçümü (sağ üst sürüm etiketi).
+
+**6. Kıllar ve ince ayrıntılar** — Durum: Bekliyor · Öncelik: düşük
+- **Hedef:** Gerekirse kıl yoğunluğu ve küçük parçalardaki `castShadow` ayarlanır. Performans iyileştirme amaçlıdır.
+
+**7. Koordinasyon altyapısı** — Durum: Bekliyor · Öncelik: sinek görevlerinden sonra
+- Workflow Action'ının tam commit SHA ile sabitlenmesi.
+- Yanıtlanan handoff issue'larının kapatılma akışının netleştirilmesi.
+- `[test]` öneki kullanımının uygulanması.
+
+**Ortak kurallar:** Kaynak kod ve deployment değişikliği yalnızca görev sırası gelince ve kullanıcı onayıyla yapılır. Her değişiklik preview branch'inde, tek adımda ve ayrı commit ile yapılır. Her görevin sonunda bu bölümde Durum güncellenir ve commit SHA'sı yazılır.
+
+---
+
 ## Güncel durum — 2026-12-27
 
 Bu bölüm, asistanların işe başlamadan önce okuyacağı güncel referanstır. Eski kayıtlar aşağıdaki arşivde korunur; çelişki varsa bu bölüm ve daha yeni tarihli doğrulanmış kayıtlar esas alınır.
@@ -43,10 +87,10 @@ Bu bölüm, asistanların işe başlamadan önce okuyacağı güncel referanstı
 - Bu koordinasyon anlık ajan-ajan sohbeti değildir; GitHub üzerinden yarı otomatik iş akışıdır.
 
 ### Açık işler
-1. Claude, `images (65).jpeg`, `images (68).jpeg` ve `meyve_sirke_sinegi.jpg.webp` dosyalarını gerçekten görsel olarak karşılaştırıp bulgularını bu dosyaya yazmalı.
-2. Fotoğraf karşılaştırmasından sonra kanat geometri/duruşu ve animasyonu tek değişiklik halinde uygulanmalı; preview'da görsel ve performans kontrolü yapılmalı.
+1. Claude, `images (65).jpeg`, `images (68).jpeg` ve `meyve_sirke_sinegi.jpg.webp` dosyalarını gerçekten görsel olarak karşılaştırıp bulgularını bu dosyaya yazmalı. (Yapıldı: bkz. "Orijinal fotoğraf incelemesi".)
+2. Fotoğraf karşılaştırmasından sonra kanat geometri/duruşu ve animasyonu tek değişiklik halinde uygulanmalı; preview'da görsel ve performans kontrolü yapılmalı. (Bekleyen görevler, madde 1.)
 3. Eski proje özeti arşivlendi; gelecekteki notlar aşağıdaki şablonu kullanmalı.
-4. Workflow Action'ının tam commit SHA ile sabitlenmesi ve yanıtlanan issue'ların otomatik/yarı otomatik kapatılması sonraki koordinasyon iyileştirmeleridir.
+4. Workflow Action'ının tam commit SHA ile sabitlenmesi ve yanıtlanan issue'ların otomatik/yarı otomatik kapatılması sonraki koordinasyon iyileştirmeleridir. (Bekleyen görevler, madde 7.)
 
 ## Yeni handoff kayıt şablonu
 
