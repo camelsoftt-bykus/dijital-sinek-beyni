@@ -118,3 +118,24 @@ Görsel yaklaşım: tek bir düz fotoğrafı 3B modele kaplama olarak koymak yer
 - Değişiklikler yalnızca `perf2-rate-cache` preview dalında; production deploy/promote yok.
 - Her kaynak düzenlemesinden önce son dosya ve SHA yeniden alınacak. Wrapper string escaping korunacak.
 - Önce tek, sınırlı bir görsel iyileştirme paketi; siyah/beyaz ekran veya performans gerilemesi olursa yeni özellik ekleme durdurulacak.
+
+
+### ChatGPT'nin kaynak kod incelemesi — 2026-12-27
+İncelenen kaynak: `perf2-rate-cache` dalı, commit `2e5c3fb70b8432f3528a16e8dd5758341cfd166e`; dosya `dijital-sinek-beyni-banc-v888-perf1.js`.
+
+Doğrulanan mevcut yapı:
+- Gövde parçaları `fly` Three.js Group altında oluşturuluyor; model genel ölçeği `.8`.
+- Gözlerde CanvasTexture (256×256), ayrıca iki göz için toplam 1664 InstancedMesh faset var.
+- Göğüs ve abdomen için 512×512 prosedürel cuticle CanvasTexture ve bumpMap kullanılıyor.
+- Kanatlar CanvasTexture + saydam MeshPhysicalMaterial, ana damar ve enine damar çizgileriyle üretiliyor.
+- Göğüs/abdomen setae, spiracle'lar, anten/arista ve bacak segmentleri mevcut.
+- Yani sıfırdan model yapmak yerine mevcut anatomiyi fotoğraflara göre düzeltmek daha düşük riskli.
+
+İlk teknik fark/iyileştirme adayları:
+1. Göz fasetleri: mevcut 256px göz dokusu basit daire ızgarası; makro fotoğraftaki fasetlerin belirgin altıgen sınır, merkez çukuru ve yönlü parlama hissi daha iyi taklit edilebilir. CanvasTexture üzerinde kalınmalı; yeni yüzler/çok sayıda mesh eklenmemeli.
+2. Baş silueti: mevcut baş küresi `[.285,.265,.28]`, gözler `[.174,.205,.19]` ölçeğinde. Fotoğrafın yandan görünüşüyle kafa-göz yerleşimi ve gözün başa oturuşu kontrol edilmeli; yalnızca görsel karşılaştırma sonrası ölçüler değiştirilmeli.
+3. Toraks rengi: mevcut toraks ve abdomen aynı procedural cuticle texture'ı paylaşıyor. Referanslarda toraks sıcak kehribar/kestane, abdomen ise segmentlere göre koyu/açık bantlı. Toraks ve abdomen için ayrı düşük çözünürlüklü renk/roughness varyasyonu değerlendirilmeli; fotoğrafın arka planı kesinlikle kullanılmamalı.
+4. Kanat: mevcut kanat formu parametrik ShapeGeometry. Fotoğraftaki uzun, dar, hafif dumanlı zar silueti ve damarların başlangıç/sonlarıyla kıyaslanmalı. Şeffaflık/ışık ayarı geometriyi artırmadan iyileştirilebilir.
+5. Oranlar: bacak, göğüs ve abdomen silueti yandan referansla karşılaştırılmalı; çok sayıda mikro kıllar eklemek yerine mevcut InstancedMesh/LineSegments yapıları korunmalı.
+
+Önerilen ilk uygulama paketi: göz dokusu/faset görünümünü tek başına iyileştir; ardından ayrı toraks cuticle tonu; daha sonra kanat silueti ve bacak oranları. Her aşamada tek değişkenli preview ve ekran görüntüsü karşılaştırması yap. Görsel test olmadan "fotoğrafa çok yakın" sonucu iddia etme.
