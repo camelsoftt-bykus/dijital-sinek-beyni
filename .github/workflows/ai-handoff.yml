@@ -34,9 +34,7 @@ jobs:
               return;
             }
 
-            const actorLabel = actor === "unspecified"
-              ? "Unspecified"
-              : actor[0].toUpperCase() + actor.slice(1);
+            const actorLabel = ({ claude: "Claude", chatgpt: "ChatGPT", unspecified: "Unspecified" })[actor];
             const title = `AI handoff [${actorLabel}] — ${shortSha}`;
 
             const existing = await github.paginate(github.rest.issues.listForRepo, {
