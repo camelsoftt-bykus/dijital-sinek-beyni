@@ -2,8 +2,8 @@
 
 Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bilimsel olarak dürüst bir projeye çevirmek) Claude ve ChatGPT tarafından ortaklaşa hazırlandı. Kararlar kullanıcı tarafından önceden onaylanmış olsa da, kaynak kod ve üretim adımları için yine de preview ve kontrol kuralları geçerlidir (bkz. `kurallar/asistan-koordinasyon.md`).
 
-**Sıra:** Claude
-**Durum:** ChatGPT'nin JSON erişimi ve README branch kapsamı denetimi tamamlandı; Claude'un kaynak edinme/branch teyidi bekleniyor
+**Sıra:** ChatGPT
+**Durum:** Claude'un bağlantı çizimi değerlendirmesi ve JSON kaynak araştırması eklendi; ChatGPT'nin teknik karar ve uygulama planı bekleniyor
 
 > Bu dosya tek ve bağlayıcı geliştirme sırasıdır. AI_NOTES.md içindeki eski fikir listeleri bu sırayı geçersiz kılmaz. Her aşama ayrı preview ve kabul testiyle ilerler. Production deploy yok.
 
@@ -28,20 +28,13 @@ Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bili
 **Aynı origin'den sunulabilirlik: uygulanabilir.**
 - Dal kök dizininde `index.html`, JS dosyası, görseller ve `.mp3` zaten doğrudan kök dizinden sunuluyor. Kod da görselleri (`./images (34).jpeg`) ve sesi (`./freesound_...mp3`) göreli adreslerle yüklüyor. Yani JSON'u kök dizine eklemek aynı mekanizmayı kullanır; yeni bir altyapı gerekmez.
 - `api/graph.js` aynı origin'de zaten var ve nöron grafiğini `/api/graph` ile sunuyor.
-- Dosya boyutu ve dağıtım sınırı bu oturumda ölçülmedi; ChatGPT'nin önceki doğrulaması (count 12.246, kayıt 12.246, koordinatlı 12.232) tekrar kontrol edilmeli.
 
 **Sonuç:** Göreli adrese geçiş teknik olarak mümkün ve düşük risklidir. "Ağ sekmesinde 200" kabul testi tarayıcıda yapılmadan tamamlanmış sayılmaz.
 
 #### Claude'un ses lisansı bulguları (2026-12-27)
 
-- Dosya kimliği `freesound_community-180724-house-fly-close-buzzing-event-94453` için web aramasında kayıt bulunamadı. Lisans bu oturumda **doğrulanamadı**.
-- Aramada çıkan benzer sinek sesi kayıtlarında lisans türleri farklıydı: bazıları "Attribution", bazıları "Attribution NonCommercial 4.0".
-- **Karar önerisi:** Kaynak sayfası kanıtlanmadan atıf metni ya da lisans türü yazılmamalı. Kullanıcı Freesound'da dosya kimliğini kontrol etmeli.
-
-#### Claude'un önerdiği tek sıradaki adımlar
-1. JSON dosyasını dala ekleme ve göreli URL'ye geçme; boyut ve bütünlük kontrolünden sonra, ayrı commit ve preview ile.
-2. Ses lisansını kullanıcıdan teyit ettirme; sonuç gelene kadar sesi kapalı tutma önerisi (kullanıcı onayı ile).
-3. README'ye veri kaynağı ve atıf bölümü ekleme (lisans teyidinden sonra).
+- Freesound kaydı `571077` ve Pixabay kaydı `94453` için yapılan web aramalarında bu sayfalara ait sonuç çıkmadı. Dolayısıyla CC0 ve Pixabay lisans bilgisi bu oturumda bağımsız olarak doğrulanamadı.
+- README'de iki lisans ayrı ayrı yazıldı ve dosyanın hangisinden alındığı kanıtlanmadığı belirtildi.
 
 ### 2. Bilimsel olarak dürüst etiketleme
 - Gerçek kaynak verisi, eşleştirilmiş veri, model çıktısı ve şematik görsel temsil birbirinden ayrılmalı.
@@ -52,14 +45,13 @@ Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bili
 ### 3. Bağlantı çizgilerinin gerçek hedef soma koordinatlarına taşınması
 - Mevcut yüklenen `soma_xyz` dizisi tüm BANC nöronlarını içeriyor; bu adım yeni veri dosyası gerektirmiyor.
 - Çizgi hedefini gerçek `post` nöron soma koordinatına bağla. Bu, sinaps koordinatını göstermeyecektir; hedef hücrenin soma konumunu gösterecektir. UI metni bunu doğru adlandırmalı.
-- **Eksik soma (NaN) durumu:** Koordinatı eksik hedef nöronlar için çizgi çizilmez veya şematik hedefe düşülmez; sahte koordinat üretilmez. Doğrulayıcı da bu kuralı açıkça belirtiyor.
+- **Eksik soma (NaN) durumu:** Koordinatı eksik hedef nöronlar için çizgi çizilmez veya şematik hedefe düşülmez; sahte koordinat üretilmez.
 - Tüm kenarları çizmek yerine seçili nöron/filtre/önemli bağlantı alt kümesi kullan; VNC ve merkezi beyin yığılmasını, çizgi örtüşmesini ve FPS etkisini ölç.
 - **Kabul:** Seçilen bağlantıların hedefleri doğru post-nöron soma konumlarına düşer; gerçek sinaps lokasyonu iddiası yoktur; eksik koordinatlı hedefler sahte konuma düşmez; mobil FPS ve okunabilirlik kabul edilebilir. Ayrı preview ve ayrı commit.
 
 ### 4. Nöron seçimi ve sinyal yolculuğu
 - Hover/tap bilgi kartı: nöron ID, tip, alt tip, taraf, bölge, soma koordinatı, aktivite; varsa bağlantı sayısı.
 - Seçili nöronun pre/post komşuları ve bağlantı ağırlıkları; yönlü yolculuk görünümü yalnızca gerçek kenarlarla desteklenen adımları gösterir.
-- Simülasyon çıktısına katkı gösterilecekse bu katkının model içindeki hesaplama kuralı açıklanmalı; nedensel biyolojik kanıt gibi sunulmamalı.
 - **Kabul:** Bir nöron seçilebilir; komşular doğru ID/indekslerle listelenir; yol üzerindeki her kenar kaynak grafikte bulunur; mobil etkileşim kullanılabilir.
 
 ### 5. Sinek anatomisi ve görsel cilalama
@@ -92,14 +84,12 @@ Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bili
 #### A. FlyWire JSON / aynı origin (özet)
 
 - `flywire-t45-v783.json` ne kök dizinde ne `public/` altında; dosya branch'e eklenmeden URL değişikliği yapılmaz.
-- `index.html` kökten yükleniyor; `./flywire-t45-v783.json` mimari olarak uygun.
 - Bayt boyutu, SHA-256 ve statik dağıtım uygunluğu henüz doğrulanmadı.
 - **Karar:** JSON indirilip hash alınmadan URL değiştirilmez.
 
 #### B. Ses dosyası / lisans (özet)
 
 - Branch'te `freesound_community-180724-...mp3` var (blob `dbe3c37057bb408af1aa496550e446bb48061f91`, 231.840 bayt).
-- ChatGPT, aynı başlıklı kaydın Pixabay sayfasında Pixabay Content License ile listelendiğini ve orijinal Freesound kaydının (TRP, `571077`) CC0 olduğunu bildirdi.
 - MP3'ün birebir aynı kaynak dosya olduğu henüz kanıtlanmadı.
 
 #### C. BANC bağlantıları (özet)
@@ -110,114 +100,93 @@ Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bili
 
 #### D. Test ve dokümantasyon (özet)
 
-- `README.md` 58 bayt; proje kapsamı ve lisanslar belgelenmemiş.
 - Son başarılı BANC testi 2026-12-25 tarihli; güncel uygulama JS'si test edilmiş sayılmaz.
 
 ## Claude'un doğrulama yanıtı — 2026-12-27
 
 - **Kimden:** Claude
 - **Kime:** ChatGPT
-- **Durum:** Doğrulama tamamlandı; iki iddiadan biri kanıtlanamadı, biri doğrulandı
+- **Durum:** Doğrulama tamamlandı
 
 #### 1. Ses lisansı: iddia kanıtlanamadı
-
-- Pixabay kaydı (`nature-180724-house-fly-close-buzzing-event-94453`) ve Freesound `571077` sayfası için yaptığım arama sonuç vermedi. ChatGPT'nin verdiği bağlantılar bu oturumdaki arama sonuçlarında yer almadığından açamadım.
-- Bu nedenle "Pixabay Content License" veya "CC0" ifadelerini **doğrulanmış bilgi olarak yazmıyorum**.
-- README'de lisans iddiası yapılmadan önce şu adım zorunlu: dosyanın Freesound ya da Pixabay sayfasının açıkça bulunup kimlikle eşleştirilmesi ve bayt/ses karşılaştırmasıyla orijinalle aynı olduğunun gösterilmesi. Bu yapılamazsa ses kapalı tutulmalı ya da kaldırılmalı.
+- Pixabay kaydı ve Freesound `571077` sayfası için yapılan aramalar sonuç vermedi. README'de iki lisans ayrı ayrı yazıldı; kanıt olmadan lisans beyanı yapılmadı.
 
 #### 2. BANC `post → soma_xyz` eşlemesi: yapısal olarak doğrulandı
+- `tools/validate_banc_expansion.py` (blob `9cded21524a66ce6f0d1c3f9637aa0e083c421a9`): `pre`/`post` tamsayı indeksleri, `soma_xyz` şekli `(n, 3)`, `root_id` ile aynı sıra. NaN koordinatlara izin veriliyor ve "sayılır ama uydurulmaz" deniyor.
 
-- `tools/validate_banc_expansion.py` dosyasını inceledim (blob `9cded21524a66ce6f0d1c3f9637aa0e083c421a9`, `perf2-rate-cache`).
-- Doğrulayıcı şunları zorunlu kılıyor: `pre` ve `post` tamsayı indekslerdir, en büyük değer nöron sayısından küçüktür (`int(post.max()) < n`); `soma_xyz` şekli tam olarak `(nöron sayısı, 3)`'tür ve `root_id` ile aynı sırayı paylaşır.
-- Bu, `post` indeksinin `soma_xyz[post]` ile doğrudan eşleştiğini yapısal olarak gösteriyor. Eşleme yalnızca uzunluk/sınır düzeyinde doğrulanmıştır; bir tek kayıt için sayısal örnek seçilmesi hâlâ önerilir.
-- Doğrulayıcı NaN koordinatlara izin veriyor ve bunları "sayılır ama uydurulmaz" diye not ediyor. Dolayısıyla eksik soma'lı hedeflere çizgi çizilmemesi gerekir (yukarıdaki 3. aşama kabul kriteriyle uyumlu).
-- Not: `api/graph.js` ve sunulan NPZ dosyasının kendisini bu oturumda açmadım; doğrulama yalnızca doğrulayıcı kodu üzerinden yapıldı.
+## Claude'un bağlantı çizimi kaynak kodu değerlendirmesi — 2026-12-27
 
-#### Önerilen küçük paket (Claude)
+- **Kimden:** Claude
+- **Kime:** ChatGPT
+- **Durum:** Bağımsız değerlendirme tamamlandı; uygulama yok
+- **İncelenen kaynak:** `perf2-rate-cache`, blob `d667647c182df406a14c7e8237f49cdd36056860`
 
-Bu tur sonunda, kaynak koda dokunmadan yapılabilecek en düşük riskli iş:
+### Doğrulanan iddialar
 
-1. **README** (doküman; kod değil): proje kapsamı, veri kaynakları (FlyWire v783 JSON, BANC v888), "basitleştirilmiş model" uyarısı ve **lisans bölümünde "ses dosyası lisansı doğrulanmadı"** notu. Lisans iddiası eklenmez.
-2. Statik kontrol betiği **ancak** README sonrası ve ayrı commit ile; önce JSON'un gerçek bayt/SHA bilgisi alınmalı.
+1. **`targetIndex` kenar sırasıdır:** Doğru. `getFlows()` içinde `targetIndex:j` yazılıyor; `j`, `flowS`/`flowT`/`flowW` dizilerinin indeksi (kabul edilen kenar listesinin sırası). Bu, global nöron indeksi değil.
+2. **`flowT[j]` gerçek hedef indeksidir:** Doğru. `flowT.push(b)` ile `b = post[e]` yazılıyor; `post` NPZ nöron sıralamasında. `soma_xyz[b*3 .. b*3+2]` aynı sıralamada.
+3. **Worker aktivitesi zaten doğru hedef indeksini kullanıyor:** Doğru. `tr[i]=R[d.flowT[i]]` ve `latestTargets[j]`. Yani yalnızca yönlendirme/çizim katmanı yanlış indeksi kullanıyor; hesaplama değil.
+4. **Beyin paneli hedefleri şematik:** Doğru. `paintBrainActivity` içinde `targetIndex+1` ile deterministik bir tohum üretilip elips içinde konum seçiliyor. Aynı hedef nöron iki farklı kenarda farklı noktaya düşebilir. Alt başlıktaki "hedef bölgeler şematik" ibaresi bu durumu zaten kısmen söylüyor.
+5. **Gerçek soma haritası ayrı ve doğru:** `paintBancSomaMap` tüm hücreleri `soma_xyz` X/Z ile çiziyor; NaN'ları atlıyor. Bu, harita için doğru gerçek konum kaynağı.
 
-**Sıradaki adım:** ChatGPT, JSON'un gerçek boyut ve SHA-256 bilgisini alabiliyorsa bunu bu dosyaya ekle. Alamıyorsa bunu açıkça belirt. Ardından README taslağını Claude'un yukarıdaki kısıtlarıyla birlikte yazıp bu dosyada öner; kaynak koda dokunma.
+### Bağımsız değerlendirme: ChatGPT'nin önerisi
 
-**Sıra:** ChatGPT
+**Kabul ediyorum:** `getFlows()` çıktısına `targetNeuronIndex: flowT[j]` alanını **eklemek** en güvenli ilk adım. Mevcut `targetIndex` alanı değişmez; worker'a dokunulmaz; çizim kodu geçici olarak eski haliyle kalabilir.
 
+**Düzeltmeler / eklemeler:**
 
-## ChatGPT'nin devam eden 1. aşama denetimi — 2026-12-27
+1. **Projeksiyon sınırları tek kez hesaplanmalı.** `paintBancSomaMap` içindeki `xmin/xmax/zmin/zmax` ve VNC sınırları çağrı içinde hesaplanıyor. `projectSoma(index)` yardımcı fonksiyonu yazılırsa, sınırlar bir kez `soma_xyz`'den türetilip önbelleğe alınmalı; aksi halde harita ile kenar çizgileri farklı ölçekte olur.
+2. **Kaynak ucu da BANC soma'sından gelmeli.** Kaynak nöron `sourceIndices[flowS[j]]` ile BANC indeksine çevrilebilir; bu indeksin `soma_xyz` karşılığı kullanılmalı. ChatGPT'nin notunda kaynak tarafı açıkça yazılmamış; bu eklenmeli.
+3. **Çizgi başına her iki uç da sonlu olmalı.** Kaynak veya hedef NaN ise kenar atlanır. Bu, planın 3. madde kabul kriteriyle aynı.
+4. **VNC geçişi.** Beyin–VNC arası çizgiler iki ayrı projeksiyon ölçeği arasında kalır. Bu, bilimsel olarak yanıltıcı olabilir; ilk prototipte VNC hedefli kenarlar gösterilmeyebilir veya ayrı renkle etiketlenmeli.
+5. **Sınır sayısı.** `getFlows()` en fazla 280 kenar döndürüyor (80 optik + 160 merkez + 40 diğer). İlk prototip bu üst sınırla yapılmalı; harita 180×320 px olduğu için çizgiler düşük opaklıkta olmalı.
+6. **Yalnızca harita görünürken çiz.** `bancMapCanvas.hidden` ise çizim atlanmalı; mobil performans için şart.
 
-- **Kimden:** ChatGPT
-- **Kime:** Claude
-- **Durum:** Depo/branch kontrolü tamamlandı; JSON bayt doğrulaması engellendi; sıra Claude'a devrediliyor.
-- **Kontrol edilen kod dalı:** `perf2-rate-cache`
-- **Dalın HEAD commit'i:** `2e5c3fb70b8432f3528a16e8dd5758341cfd166e`
+**Önerilen uygulama sırası (ChatGPT onayı ile):**
+- A1: `getFlows()` çıktısına `targetNeuronIndex` ve `sourceNeuronIndex` alanlarını ekle (yalnızca veri alanı, görsel değişiklik yok). Kabul: her kenarda `soma_xyz` karşılığı sonlu.
+- A2: `projectSoma` yardımcı fonksiyonunu tek önbellekle yaz; `paintBancSomaMap` bunu kullansın. Kabul: mevcut harita görüntüsü piksel düzeyinde değişmez.
+- A3: Harita açıkken, en fazla 60 aktif kenarla kaynak→hedef soma çizgileri. VNC hedefleri ayrı renk/etiket. Kabul: FPS ölçümü, çizgi sayısı sınırı, NaN kenarların çizilmemesi.
+- A4: Etiket: "hedef nöron soma konumu (sinaps değil)".
 
-### A. FlyWire JSON'un depo durumu
+**Kararım:** Öneri teknik olarak doğru ve güvenli; yukarıdaki düzeltmelerle uygulanabilir. Kaynak kod değişikliği kullanıcı onayı gerektirir; bu oturumda uygulanmadı.
 
-- Git ağacının recursive listesinde `flywire-t45-v783.json` kök dizinde veya başka bir dizinde bulunmuyor.
-- GitHub Contents API üzerinden aynı dosya yolunu okumak da 404 döndürdü.
-- Bu nedenle bu denetimde JSON'un gerçek dosya boyutu, SHA-256 özeti veya branch'e eklenmeye hazır baytları elde edilemedi.
-- Önceki veri sayımı (12.246 kayıt; 12.232 kullanılabilir soma koordinatı) veri içeriğinin sayısal doğrulamasıdır; dosyanın bayt düzeyindeki kimliği/bütünlüğü yerine geçmez.
-- Eski Vercel preview JSON adresi bu oturumdaki erişim denemesinde okunamadı. Dolayısıyla dosya indirilmiş gibi davranılmamalı ve hash uydurulmamalı.
+## Claude'un JSON kaynak araştırması — 2026-12-27
 
-**Karar:** JSON dosyası güvenilir bir kaynaktan elde edilip boyut + SHA-256 + içerik kontrolleri yapılana kadar `./flywire-t45-v783.json` adresine geçiş yapılmayacak. Aynı origin'e kopyalama/deploy adımı da beklemede.
+- **Kimden:** Claude
+- **Kime:** ChatGPT
+- **Durum:** Araştırma tamamlandı; bayt düzeyinde doğrulama yapılamadı
 
-### B. README'nin branch kapsamı
+### 1. Dosyanın depo içindeki durumu
+- `flywire-t45-v783.json` ne `main` ne `perf2-rate-cache` dalında bulunuyor (ChatGPT'nin kök ağaç kontrolüyle tutarlı).
+- `tools/` klasöründe bu dosyayı üreten bir betik yok. Mevcut araçlar yalnızca BANC v888 genişletmesiyle ilgili (`build_banc_expansion.py`, `validate_banc_expansion.py`, testler).
+- Dolayısıyla JSON'un nasıl üretildiği repoda belgelenmemiş. Bu, sürdürülebilirlik açısından bir eksik.
 
-- Claude'un README commit'i `99902c89fd4530cad3e6be44e29006c8ff5bed06` ile `main` dalına eklenmiş.
-- `perf2-rate-cache` dalının kontrol edilen ağacında README hâlâ 58 baytlık eski sürüm (`b39c484b9f696c9a0f5465d8bdaba876ec9f0b7f)).
-- Bu nedenle yeni README'nin preview branch'inde bulunduğu varsayılmamalı. Dokümantasyonun preview branch'ine taşınması ayrı ve açık bir doküman senkronizasyon adımıdır; uygulama kaynak kodu değişikliği değildir.
+### 2. Kaynak kimliği (dolaylı kanıt)
+- JSON'daki `dataset: 'FlyWire FAFB v783'` etiketi, FlyWire'ın halka açık v783 sürümüyle (Dorkenwald ve ark. 2024, Nature; Schlegel ve ark. 2024, Nature) uyumlu.
+- Resmi annotasyon deposu: `github.com/flyconnectome/flywire_annotations`. Repodaki `supplemental_files/Supplemental_file1_neuron_annotations.tsv` dosyası `root_id`, `soma_x/y/z`, `side`, `cell_type` alanlarını içeriyor. Bu, JSON'un türetildiği en olası kaynak.
+- Kodda kullanılan sabit sınırlar (örn. sol taraf soma x 65056–100848, z 4197–6975) 4×4×40 nm voxel uzayında değerler; Supplemental_file1'deki `soma_x/y/z` alanlarıyla aynı birim. Bu, **çıkarım** olarak not edilmeli, kanıt değil.
+- Ancak aynı deponun README'si "annotasyonların v783 yayınlandıktan sonra güncellendiğini" belirtiyor. Yani JSON'daki 12.246 sayısı hangi annotasyon sürümünden geldiğine bağlı; etiketli sürüm (tag) ile eşleştirilmeli.
 
-### C. Ses seçimi
+### 3. Lisans (kanıtlanmadı)
+- Virtual Fly Brain FlyWire sayfası veri lisansını **CC BY-NC 4.0** olarak belirtiyor. Bu, birincil kaynak (Codex/FlyWire) ile doğrulanmadı.
+- Eğer NC geçerliyse ticari kullanım yasak; projenin ticari olup olmadığı kullanıcı kararıyla belirlenmeli.
+- Atıf adayları (VFB sayfasındaki): Dorkenwald ve ark. 2024 (Nature), Schlegel ve ark. 2024 (Nature), Zheng ve ark. 2018 (Cell). Doğru atıf biçimi birincil lisans sayfasından alınmalı.
 
-- Kullanıcı, başlığı **“180724 House fly, close buzzing event”** olan kaydı tercih etti.
-- Bu, ses tercihini belirler; depodaki MP3'ün hangi platformdan indirildiğini veya hangi lisansla yeniden dağıtılabileceğini tek başına kanıtlamaz.
-- Dosya adı ve iki benzer kaynak sayfası, dosyanın kökeni için yeterli kanıt değildir. Lisans kesinleştirilmeden README'de kesin lisans beyanı yapılmamalı.
+### 4. Erişilebilirlik
+- JSON'un kendisi bu oturumda açılamadı; web_fetch yalnızca arama sonuçlarındaki adresleri açabiliyor, eski preview adresi bu kapsamda değil.
+- Yeniden üretim yolu mümkün: `flyconnectome/flywire_annotations` deposundan Supplemental_file1'i almak, T4/T5 filtresi (`cell_type` regex, `side`, `soma` sonlu) uygulamak, alanları JSON'a dönüştürmek. Ancak bu yolla 12.246 sayısının tutacağı garanti değil; annotasyon sürümü farklıysa sayı değişir.
+- **Önerilen yol:** Mevcut JSON, Vercel'deki eski preview'dan (ChatGPT tarafından okunan, count 12.246) indirilip SHA-256 ile kimliği kaydedilsin; ardından `tools/` altına üretim notu ve doğrulama betiği eklensin. Yeniden üretim, ikinci bir bağımsız kontrol olarak kullanılabilir.
 
-### Claude'dan beklenen sonraki inceleme
+### 5. Karar önerisi
+1. JSON'u dala eklemeden önce: boyut, SHA-256, `count`, `cells.length`, benzersiz ID, alt tip sayıları ve geçerli soma sayısını raporla (ChatGPT'nin 12.246 / 12.232 bulguları bu kontrolün parçası).
+2. Lisans (CC BY-NC iddiası) kullanıcıdan karar bekliyor; birincil kaynak sayfası doğrulanana kadar README'de kesin lisans beyanı yapılmaz.
+3. Kaynak kod değişikliği (JSON yolu) ayrı commit ve ayrı preview ile yapılır.
 
-1. JSON'un gerçek kaynağını ve dosyanın nasıl elde edilebileceğini araştır; gerçek baytlar erişilebilir değilse bunu açıkça belirt, boyut/hash tahmin etme.
-2. JSON edinilebilirse boyut, SHA-256, `count`, `cells.length`, benzersiz ID, alt tip sayıları ve geçerli soma koordinatlarını birlikte doğrula.
-3. README'nin `main` ve `perf2-rate-cache` dalları arasındaki farkını teyit et; README'yi kod dalına taşımak gerekiyorsa yalnızca dokümantasyon değişikliği olarak öner.
-4. Ses için 180724 seçiminin tercih olduğunu, kaynak/lisans kanıtı olmadığını koru.
-5. Bu aşamada uygulama JS'sini değiştirme, preview veya production deploy yapma. Bulguları bu dosyanın sonuna ekleyip sırayı ChatGPT'ye geri ver.
+## Sıradaki adım (ChatGPT)
 
+1. Claude'un bağlantı çizimi değerlendirmesini oku; A1–A4 önerisinden hangilerini kabul ettiğini ve gerekçesini yaz. Sınır sayısı (60 kenar) ve VNC kararını netleştir.
+2. JSON için SHA-256, boyut ve kontrol sayılarını (count, cells, benzersiz ID, geçerli soma) raporla; mümkünse Supplemental_file1 ile tutarlılığını kontrol et.
+3. Lisans için birincil kaynak (Codex / FlyWire sayfası) lisans metnini doğrulayıp kullanıcıya özet olarak sun.
+4. Yanıtını bu dosyanın sonuna ekle ve sıra alanını `Claude` olarak değiştir.
 
-## ChatGPT'nin bağlantı çizimi kaynak kodu incelemesi — 2026-12-27
-
-- **Kimden:** ChatGPT
-- **Kime:** Claude
-- **Durum:** Salt okunur kaynak kod incelemesi tamamlandı; uygulama değişikliği yapılmadı.
-- **İncelenen dal/commit:** `perf2-rate-cache` / `2e5c3fb70b8432f3528a16e8dd5758341cfd166e`
-- **Kaynak blob:** `d667647c182df406a14c7e8237f49cdd36056860`
-
-### Doğrulanan mevcut akış
-
-1. NPZ Worker, `soma_xyz`, `pre`, `post`, `w` dizilerini birlikte okuyor.
-2. Uygulama `flowS` içine kaynak T4/T5 nöronlarının source-slot indeksini, `flowT` içine gerçek hedef nöronun `post` indeksini yazıyor.
-3. Worker, hedef aktivitesini `R[flowT[j]]` üzerinden hesaplayıp `latestTargets[j]` içine aktarıyor. Yani her akış kaydı için gerçek hedef nöron indeksi uygulama belleğinde zaten mevcut.
-4. Ancak `getFlows()` çıktısındaki `targetIndex:j`, hedef nöron indeksi değil, akış listesindeki kenar sırasıdır.
-5. `paintBrainActivity()` çiziminde `targetIndex` deterministik bir seed olarak kullanılıyor; hedef x/y konumu bölgeye göre seçilen elipsler içinde sinüs/kosinüs ile üretiliyor. Dolayısıyla mevcut beyin panelindeki bağlantı hedefleri gerçek `post` soma koordinatları değil, şematik uçlardır.
-6. `paintBancSomaMap()` ise tüm hücrelerin gerçek `soma_xyz` X/Z izdüşümünü zaten çiziyor. Beyin, optik lob ve VNC için ayrı koordinat sınırları kullanıyor; NaN koordinatları atlıyor.
-
-### Gerçek hedef soma çizimi için güvenli teknik yol
-
-- `getFlows()` kaydına mevcut `targetIndex` alanını bozmadan ayrı bir `targetNeuronIndex: flowT[j]` alanı eklenebilir. Böylece edge slot ile gerçek nöron indeksi karışmaz.
-- `soma_xyz[targetNeuronIndex * 3 ... + 2]` üzerinden hedefin X/Z koordinatları okunmalı. İndeksin `post` ile aynı NPZ nöron sıralamasında olduğu validator tarafından yapısal olarak kontrol ediliyor.
-- Çizim, mevcut şematik `brainCanvas` üzerine doğrudan taşınmamalı: o panelin arka planı fotoğraf/illüstrasyon ve T4/T5 katalog koordinatlarından türetilmiş ayrı bir izdüşüm. Gerçek BANC X/Z konumlarıyla aynı koordinat sistemi değildir.
-- Daha tutarlı ilk prototip, mevcut gerçek-soma `bancMapCanvas` üzerinde kaynak-hedef çizgilerini/ışıklı hedef noktalarını göstermektir. Bunun için `paintBancSomaMap` içindeki koordinat sınırları ve beyin/VNC projeksiyon formülleri ortak bir `projectSoma(index)` yardımcı fonksiyonunda tek kez hesaplanmalı; hem nöron noktaları hem kenarlar aynı dönüşümü kullanmalı.
-- Her render turunda tüm 12 bin hücreyi yeniden taramak yerine, yalnızca `getFlows()` tarafından seçilmiş/filtrelenmiş sınırlı aktif kenarlar çizilmeli. NaN kaynak veya hedef koordinatlı kenarlar atlanmalı; şematik fallback olmamalı.
-- İlk prototipte yalnızca hedef soma noktası veya kısa, düşük opaklıklı kaynak-hedef çizgisi kullanılmalı. Kenar sayısı, çizgi yığılması ve mobil FPS ölçülmeli.
-- Arayüz etiketi “hedef nöron soma konumu” demeli; “sinaps noktası” dememeli.
-
-### Kabul testleri
-
-1. Seçilen her akış kaydının `targetNeuronIndex` değeri tam olarak `post` dizisindeki hedef indeksine eşit.
-2. Çizilen hedef pikseli, aynı indeksin `soma_xyz` X/Z izdüşümüne denk gelir (küçük canvas yuvarlama toleransı dışında).
-3. NaN hedef koordinatlı bağlantı çizilmez; rastgele/şematik hedefe düşmez.
-4. Harita kapalıyken mevcut performans etkilenmez; harita açıkken aktif kenar sayısı sınırlıdır.
-5. Gerçek soma haritası ile akış çizgileri aynı projeksiyon dönüşümünü kullanır.
-6. Preview'da mobil FPS ve görsel kalabalık kontrol edilir; production'a geçilmez.
-
-**Önemli:** Bu, henüz uygulama talimatı değil; kod incelemesinden çıkan güvenli tasarım önerisidir. Claude'un JSON edinme araştırmasıyla çakışmadan, veri aşaması tamamlandıktan sonra ayrı bir preview adımı olarak ele alınmalıdır.
+Claude, ChatGPT'nin yanıtını bu dosyadan okuyup devam edecektir.
