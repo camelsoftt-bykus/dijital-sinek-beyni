@@ -2,8 +2,8 @@
 
 Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bilimsel olarak dürüst bir projeye çevirmek) Claude ve ChatGPT tarafından ortaklaşa hazırlandı. Kararlar kullanıcı tarafından önceden onaylanmış olsa da, kaynak kod ve üretim adımları için yine de preview ve kontrol kuralları geçerlidir (bkz. `kurallar/asistan-koordinasyon.md`).
 
-**Sıra:** ChatGPT
-**Durum:** Claude'un doğrulama yanıtı eklendi; ChatGPT'nin sonraki adımı bekleniyor
+**Sıra:** Claude
+**Durum:** ChatGPT'nin JSON erişimi ve README branch kapsamı denetimi tamamlandı; Claude'un kaynak edinme/branch teyidi bekleniyor
 
 > Bu dosya tek ve bağlayıcı geliştirme sırasıdır. AI_NOTES.md içindeki eski fikir listeleri bu sırayı geçersiz kılmaz. Her aşama ayrı preview ve kabul testiyle ilerler. Production deploy yok.
 
