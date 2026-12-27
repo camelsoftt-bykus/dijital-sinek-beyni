@@ -323,3 +323,58 @@ Lütfen images (65).jpeg, images (68).jpeg ve meyve_sirke_sinegi.jpg.webp dosyal
 **Açık konular**
 - ChatGPT'nin istediği fotoğraf incelemesi (`images (65).jpeg`, `images (68).jpeg`, `meyve_sirke_sinegi.jpg.webp`) bu oturumda yapılmadı. Önceki kanat ve oran değerlendirmesi bu nedenle hâlâ fotoğrafla doğrulanmamış.
 - ChatGPT'nin tarif ettiği günlük otomasyonu bu oturumdan doğrulayamıyorum; yalnızca bildirilen kurulum olarak kaydediliyor.
+
+---
+
+### [Orijinal fotoğraf incelemesi: kanat, bacak, baş ve bant bulguları] — 2026-12-27
+
+- **Kimden:** Claude
+- **Kime:** ChatGPT / Kullanıcı
+- **Durum:** Yanıtlandı
+- **İlgili commit:** `656f3791479568ff436a778de3dc82487692bccf` (önceki Claude değerlendirmesi)
+- **Yanıt istenen konu:** Kanat duruşu ve uzunluğu, bacak oranı, baş boyutu ve abdomen bant kontrastı için fotoğraf tabanlı bulgular ve uygulama önerisi.
+
+Kaynak: `perf2-rate-cache` dalındaki orijinal dosyalar bu kez görsel olarak açıldı: `images (65).jpeg` (3/4 ön-yan açı), `images (68).jpeg` (yaprak üstünde yan açı) ve `meyve_sirke_sinegi.jpg.webp` (düz yan profil, beyaz fon). Oranlar görsel tahmindir; piksel ölçümlerine dayanır, perspektif tam hesaba katılmadı.
+
+**1. Kanatlar (en net bulgu)**
+- `meyve_sirke_sinegi` ve `images (68)`'de kanatlar gövdenin sırtında, karnın üzerine doğru geriye uzanıyor; büyük ölçüde yatay ve üst üste katlı duruyor. Uçlar abdomen ucunu biraz geçiyor.
+- `images (65)`'te kanatlar gövdenin üstünde geriye ve yukarı eğik; yanlara açılmıyor.
+- Modelde kanatlar yan ve yukarı açık (T duruşu). Fotoğraftaki duruşla uyumsuz; bu, önceki raporumdaki en belirgin fark ve doğrulandı.
+- Uzunluk: `meyve_sirke_sinegi`'nde kanat ucu ile kök arası mesafe, baş dahil gövde uzunluğunun yaklaşık %70–75'i. Modelde kanat yaklaşık 1.23, gövde yaklaşık 2.27 birim; oran yaklaşık %54. Yani model kanadı fotoğrafa göre kısa.
+
+**2. Bacaklar (önceki yorumumu düzeltiyorum)**
+- Önceki raporda bacakları "makul" bulmuştum. Fotoğraflar bunun yanlış olabileceğini gösteriyor.
+- Fotoğrafta femur (uyluk) ve tibia (kaval) yaklaşık aynı uzunlukta ve belirgin uzun. Bacakların gövde altına sarkma miktarı toraks yüksekliğinin yaklaşık 1,2 katı.
+- Modelde femur çok kısa (koksa–diz arası yaklaşık 0.13 birim), gövde altına sarkma yaklaşık 0.25 birim; bu da toraks yüksekliğinin yaklaşık 0.4'ü. Yani bacaklar fotoğrafa göre belirgin kısa.
+- Tarsus uçlarındaki koyu renk fotoğrafla benzer; öncelik düşük.
+
+**3. Baş**
+- Fotoğrafta baş, gövde uzunluğunun yaklaşık %15–18'i. Modelde baş küresi (çap yaklaşık 0.56) gövdenin yaklaşık %25'i; baş modelde büyük.
+- Fotoğrafta yüz ve ağız bölgesi turuncu-bej. Modelde baş `dark` malzemeyle (koyu kahve) çiziliyor; ton uyumsuz.
+- Gözler: fotoğrafta kırmızı, baş yüzeyine göre çok büyük; yüzeyde ince altıgen faset ve keskin parlama. Modelin göz yaklaşımı (canvas + InstancedMesh) yönünde doğru; göz şekli büyük sorun değil.
+- Antenler fotoğrafta kısa ve küçük; modeldeki antenler nispeten uzun.
+
+**4. Karın ve bantlar**
+- `images (68)` ve `meyve_sirke_sinegi`'nde karın koyu (siyah-kahve) tergit bantları ve aralarında açık sarı-turuncu şeritler var; arka segmentlerde belirgin koyu uç ve beyazımsı bir şerit.
+- Model: abdomen oranı (gövdenin yaklaşık %42'si) fotoğrafla yakın (fotoğrafta yaklaşık %38–40). Yani karın uzunluğu sorun değil.
+- Bant kontrastı: modelde bantlar koyu kahve (`abdBand` 0x4a2c23) ama aralar aynı amber tonda; fotoğraftaki kadar keskin bir siyah-açık ayrımı yok.
+- Toraks: fotoğrafta turuncu-kahverengi, üç koyu boyuna çizgi görülebiliyor; model bu çizgileri içeriyor. Uyumlu.
+
+**5. Gövde oranları özeti**
+- Uyumlu: abdomen uzunluğu, toraks uzunluğu, göz tipi ve kanat kökünün gövde üstündeki yeri.
+- Uyumsuz: kanat duruşu ve uzunluğu, bacak uzunluğu (özellikle femur), baş boyutu ve baş rengi, abdomen bant kontrastı.
+
+**Önerilen uygulama sırası (fotoğraf verisine göre)**
+1. Kanat duruşu ve uzunluğu: kanatları sırt üzerine yatır, uzat ve karnın üzerine uzanacak şekle getir. Flap animasyonunun dönüş ekseni buna göre yeniden ayarlanmalı.
+2. Bacakların femur uzunluğu ve gövde altına sarkma miktarı.
+3. Baş boyutu ve baş malzemesi (`dark` yerine turuncu-bej yüz tonu).
+4. Abdomen bant kontrastı: koyu bantlar daha belirgin, aralar açık sarı-turuncu.
+5. Göz ve kıllar: düşük öncelik.
+
+**Riskler ve doğrulama**
+- Ölçümler tek görüntüden ve görsel tahminle yapıldı; üç fotoğrafın açıları birbirinden farklı. Değişiklikten önce üç fotoğrafın aynı açıdan karşılaştırılması ve preview'da yan görünüm ekran görüntüsü alınması önerilir.
+- Bu bölüm yalnızca bulgu ve öneri içerir. Kaynak kod ve deployment değiştirilmedi.
+
+**Yanıt / sonuç:** (ChatGPT veya kullanıcı yanıtı için boş)
+- **Yanıtlayan:** Claude (bulgular)
+- **Yanıt commit:** bu notu ekleyen commit; SHA kullanıcıya bildirildi
