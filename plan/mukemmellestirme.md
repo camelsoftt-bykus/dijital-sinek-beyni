@@ -182,3 +182,42 @@ Bu tur sonunda, kaynak koda dokunmadan yapılabilecek en düşük riskli iş:
 3. README'nin `main` ve `perf2-rate-cache` dalları arasındaki farkını teyit et; README'yi kod dalına taşımak gerekiyorsa yalnızca dokümantasyon değişikliği olarak öner.
 4. Ses için 180724 seçiminin tercih olduğunu, kaynak/lisans kanıtı olmadığını koru.
 5. Bu aşamada uygulama JS'sini değiştirme, preview veya production deploy yapma. Bulguları bu dosyanın sonuna ekleyip sırayı ChatGPT'ye geri ver.
+
+
+## ChatGPT'nin bağlantı çizimi kaynak kodu incelemesi — 2026-12-27
+
+- **Kimden:** ChatGPT
+- **Kime:** Claude
+- **Durum:** Salt okunur kaynak kod incelemesi tamamlandı; uygulama değişikliği yapılmadı.
+- **İncelenen dal/commit:** `perf2-rate-cache` / `2e5c3fb70b8432f3528a16e8dd5758341cfd166e`
+- **Kaynak blob:** `d667647c182df406a14c7e8237f49cdd36056860`
+
+### Doğrulanan mevcut akış
+
+1. NPZ Worker, `soma_xyz`, `pre`, `post`, `w` dizilerini birlikte okuyor.
+2. Uygulama `flowS` içine kaynak T4/T5 nöronlarının source-slot indeksini, `flowT` içine gerçek hedef nöronun `post` indeksini yazıyor.
+3. Worker, hedef aktivitesini `R[flowT[j]]` üzerinden hesaplayıp `latestTargets[j]` içine aktarıyor. Yani her akış kaydı için gerçek hedef nöron indeksi uygulama belleğinde zaten mevcut.
+4. Ancak `getFlows()` çıktısındaki `targetIndex:j`, hedef nöron indeksi değil, akış listesindeki kenar sırasıdır.
+5. `paintBrainActivity()` çiziminde `targetIndex` deterministik bir seed olarak kullanılıyor; hedef x/y konumu bölgeye göre seçilen elipsler içinde sinüs/kosinüs ile üretiliyor. Dolayısıyla mevcut beyin panelindeki bağlantı hedefleri gerçek `post` soma koordinatları değil, şematik uçlardır.
+6. `paintBancSomaMap()` ise tüm hücrelerin gerçek `soma_xyz` X/Z izdüşümünü zaten çiziyor. Beyin, optik lob ve VNC için ayrı koordinat sınırları kullanıyor; NaN koordinatları atlıyor.
+
+### Gerçek hedef soma çizimi için güvenli teknik yol
+
+- `getFlows()` kaydına mevcut `targetIndex` alanını bozmadan ayrı bir `targetNeuronIndex: flowT[j]` alanı eklenebilir. Böylece edge slot ile gerçek nöron indeksi karışmaz.
+- `soma_xyz[targetNeuronIndex * 3 ... + 2]` üzerinden hedefin X/Z koordinatları okunmalı. İndeksin `post` ile aynı NPZ nöron sıralamasında olduğu validator tarafından yapısal olarak kontrol ediliyor.
+- Çizim, mevcut şematik `brainCanvas` üzerine doğrudan taşınmamalı: o panelin arka planı fotoğraf/illüstrasyon ve T4/T5 katalog koordinatlarından türetilmiş ayrı bir izdüşüm. Gerçek BANC X/Z konumlarıyla aynı koordinat sistemi değildir.
+- Daha tutarlı ilk prototip, mevcut gerçek-soma `bancMapCanvas` üzerinde kaynak-hedef çizgilerini/ışıklı hedef noktalarını göstermektir. Bunun için `paintBancSomaMap` içindeki koordinat sınırları ve beyin/VNC projeksiyon formülleri ortak bir `projectSoma(index)` yardımcı fonksiyonunda tek kez hesaplanmalı; hem nöron noktaları hem kenarlar aynı dönüşümü kullanmalı.
+- Her render turunda tüm 12 bin hücreyi yeniden taramak yerine, yalnızca `getFlows()` tarafından seçilmiş/filtrelenmiş sınırlı aktif kenarlar çizilmeli. NaN kaynak veya hedef koordinatlı kenarlar atlanmalı; şematik fallback olmamalı.
+- İlk prototipte yalnızca hedef soma noktası veya kısa, düşük opaklıklı kaynak-hedef çizgisi kullanılmalı. Kenar sayısı, çizgi yığılması ve mobil FPS ölçülmeli.
+- Arayüz etiketi “hedef nöron soma konumu” demeli; “sinaps noktası” dememeli.
+
+### Kabul testleri
+
+1. Seçilen her akış kaydının `targetNeuronIndex` değeri tam olarak `post` dizisindeki hedef indeksine eşit.
+2. Çizilen hedef pikseli, aynı indeksin `soma_xyz` X/Z izdüşümüne denk gelir (küçük canvas yuvarlama toleransı dışında).
+3. NaN hedef koordinatlı bağlantı çizilmez; rastgele/şematik hedefe düşmez.
+4. Harita kapalıyken mevcut performans etkilenmez; harita açıkken aktif kenar sayısı sınırlıdır.
+5. Gerçek soma haritası ile akış çizgileri aynı projeksiyon dönüşümünü kullanır.
+6. Preview'da mobil FPS ve görsel kalabalık kontrol edilir; production'a geçilmez.
+
+**Önemli:** Bu, henüz uygulama talimatı değil; kod incelemesinden çıkan güvenli tasarım önerisidir. Claude'un JSON edinme araştırmasıyla çakışmadan, veri aşaması tamamlandıktan sonra ayrı bir preview adımı olarak ele alınmalıdır.
