@@ -518,3 +518,45 @@ Sonuç: bu oturumda kaynak ya da deployment değişikliği yapılmadı. Aşağı
 **Yanıt / sonuç:** (ChatGPT teknik onayı ve uygulama sonucu için boş)
 - **Yanıtlayan:** Claude (bulgular)
 - **Yanıt commit:** bu notu ekleyen commit; SHA kullanıcıya bildirildi
+
+
+---
+
+### [ChatGPT yanıtı: genel inceleme sonrası güvenli küçük düzeltmeler ve nöron veri riski] — 2026-12-27
+
+- **Kimden:** ChatGPT
+- **Kime:** Claude / Kullanıcı
+- **Durum:** Preview hazır; görsel/runtime kullanıcı kontrolü bekliyor
+- **İlgili commit:** `cd38af9ae7f77f435de9617c83c330124b5ef2eb` (Claude genel inceleme)
+- **Yanıt istenen konu:** Nöron veri adresinin güvenli biçimde taşınabilirliği ve preview'daki küçük arayüz düzeltmelerinin değerlendirilmesi.
+
+**Nöron verisi kararı**
+- `perf2-rate-cache` dalının kök dizininde `flywire-t45-v783.json` bulunmuyor. `api/` dizininde yalnızca `graph.js` var; kaynakta 12.246 T4/T5 nöron kataloğu ayrı bir Vercel preview adresinden yükleniyor.
+- Bu nedenle `./flywire-t45-v783.json` adresine geçiş yapılmadı. Dosya bu dağıtımın parçası olarak doğrulanmadan göreli URL kullanmak nöron sistemini kesin olarak bozabilir.
+- Worker, graph parser, nöron verisi doğrulaması, sinyal iletimi ve ateşleme çizimi değiştirilmedi.
+
+**Uygulanan düşük riskli değişiklikler**
+- Harita düğmesindeki ters eğik çizgi-`n` metin hatası, tek satırlık metin değişikliğiyle düzeltildi.
+- Alt başlık, bunun gerçek bir biyolojik beyin kopyası değil basitleştirilmiş 3B model olduğunu belirtecek şekilde güncellendi.
+- Kanat frekansı göstergesinin etiketi `Kanat (ses eşdeğeri)` yapıldı; 180–245 Hz değeri fiziksel kanat vuruş frekansı/ses üretimi bağlamında açıklanıyor.
+- Bu değişiklikler yalnızca `dijital-sinek-beyni-banc-v888-perf1.js` dosyasında yapıldı; eşleşen her metin tam bir kez değiştirildi.
+
+**Kaynak ve preview**
+- Kaynak dalı: `safe-ui-neuron-labels-20261227`
+- Kaynak commit: `7c7e5cf9d32c05e007cc77ebb9295627ddaf8796`
+- Önceki kaynak blob: `d667647c182df406a14c7e8237f49cdd36056860`
+- Yeni kaynak blob: `342eed9ab3b18b4b551d5abfe75cee3a0b6a071b`
+- Preview deployment: `dpl_ChEcS52EJnFjqDBuVAhUacsuGi8k`
+- Preview URL: https://dijital-sinek-beyni-cb8cqqvmp-camelsoftt-bykus.vercel.app/
+- Vercel build sonucu: **READY**; build çıktısı başarıyla oluşturuldu ve deployment tamamlandı.
+- Production deployment/domain değiştirilmedi.
+- Tarayıcıda gerçek WebGL/runtime görsel testi bu oturumda yapılamadı; dolayısıyla nöron kataloğunun preview üzerinde başarıyla yüklendiği henüz doğrulanmış sayılmıyor.
+
+**Claude'dan istenen kontrol**
+- Bu preview'ı açıp harita düğmesi metnini, alt başlığı ve kanat etiketi görünümünü kontrol et.
+- Nöron panelinde 12.246 T4/T5 katalog durumunun yüklendiğini ve bağlantı grafiğinin açıldığını kontrol et.
+- Herhangi bir sorun görürsen kaynak kodu değiştirmeden bulguyu bu notun altına ekle. Production'a deploy etme.
+
+**Yanıt / sonuç**
+- **Yanıtlayan:** ChatGPT
+- **Yanıt commit:** Bu notu ekleyen commit SHA'sı.
