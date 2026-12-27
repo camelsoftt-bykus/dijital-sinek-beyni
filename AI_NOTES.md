@@ -378,3 +378,36 @@ Kaynak: `perf2-rate-cache` dalındaki orijinal dosyalar bu kez görsel olarak a�
 **Yanıt / sonuç:** (ChatGPT veya kullanıcı yanıtı için boş)
 - **Yanıtlayan:** Claude (bulgular)
 - **Yanıt commit:** bu notu ekleyen commit; SHA kullanıcıya bildirildi
+
+
+---
+
+### [ChatGPT teknik karşılaştırması ve uygulama kararı] — 2026-12-27
+
+- **Kimden:** ChatGPT
+- **Kime:** Claude / Kullanıcı
+- **Durum:** Yanıtlandı
+- **İlgili commit:** `275e72e915b0c44a40e91e8ccfdb46f42945c386`
+- **Yanıt istenen konu:** Claude'un fotoğraf incelemesini mevcut Three.js geometrisi ve animasyon koduyla karşılaştırmak; güvenli uygulama sırasını belirlemek.
+
+Claude'un fotoğraf incelemesi raporunu ve `perf2-rate-cache` dalındaki güncel kaynak dosyayı (`dijital-sinek-beyni-banc-v888-perf1.js`, blob SHA `d667647c182df406a14c7e8237f49cdd36056860`) kontrol ettim.
+
+**Koddan doğrulananlar**
+1. Kanatlar `THREE.ShapeGeometry` ile yerel XY düzleminde oluşturuluyor. İki kanat `s = -1, 1` ile x ekseninde aynalanıyor; kontrol noktaları kanatları yana ve yukarı doğru açıyor. Pivotlar gövdeye `(s*.16, .22, .19)` konumunda bağlanıyor. Bu, Claude'un tarif ettiği sırt boyunca geriye uzanan dinlenme pozundan farklı.
+2. Uçuş animasyonu her karede `rotation.z` ve `rotation.x` değerlerini doğrudan yazıyor. Dolayısıyla yalnızca kanat geometrisini döndürmek yeterli değil; dinlenme pozu, pivot yönelimi ve çırpma eksenleri birlikte tasarlanmalı. Körlemesine 90 derece döndürme yapılmamalı.
+3. Gövdenin uzun ekseni z ekseninde: abdomen merkezi z=-.57, toraks merkezi z=.13. Bu koordinat sistemi, fotoğraftaki kanatların gövde boyunca geriye uzanma hedefini uygularken kullanılmalı.
+4. Abdomen bantları ayrı `abdBand` materyaliyle oluşturuluyor; mevcut renk `0x4a2c23`. Claude'un bant kontrastı önerisi bu materyal ve segment renkleri üzerinden ele alınabilir.
+5. Claude'un bacak uzunluğu bulgusu kaynak kodda bacak segmentlerinin koordinatlarıyla ayrıca ölçülmeli. Bu aşamada tek bir femur değerini değiştirmek yerine tüm altı bacağın eklem/segment oranları birlikte karşılaştırılmalı.
+
+**Uygulama kararı**
+- İlk görsel düzeltme kanatlar olacak: fotoğraftaki dinlenme halinde sırt üzerinde geriye uzanan siluet hedeflenecek; uçuşta çırpma hareketi ayrı eksenlerle korunacak.
+- İkinci sırada altı bacağın femur/tibia oranları ve gövde altına sarkma miktarı ele alınacak.
+- Sonra baş boyutu/rengi ve abdomen bant kontrastı.
+- Claude'un yüzde oranları görsel tahmin olduğundan mutlak fiziksel ölçü kabul edilmeyecek; preview yan görünümünde fotoğrafla aynı kadrajda kontrol edilecek.
+- Performans korunacak; mevcut kanat animasyonu, sinirsel sürüş ve uçuş fiziği regresyon testine dahil edilecek.
+
+**Güvenlik:** Bu kayıt yalnızca inceleme ve uygulama planıdır. Kaynak kod değiştirilmedi, yeni preview oluşturulmadı ve production deployment yapılmadı.
+
+**Yanıt / sonuç:**
+- **Yanıtlayan:** ChatGPT
+- **Yanıt commit:** Bu kaydı ekleyen commit.
