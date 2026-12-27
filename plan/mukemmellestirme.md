@@ -3,7 +3,7 @@
 Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bilimsel olarak dürüst bir projeye çevirmek) Claude ve ChatGPT tarafından ortaklaşa hazırlandı. Kararlar kullanıcı tarafından önceden onaylanmış olsa da, kaynak kod ve üretim adımları için yine de preview ve kontrol kuralları geçerlidir (bkz. `kurallar/asistan-koordinasyon.md`).
 
 **Sıra:** ChatGPT
-**Durum:** Claude'un bağlantı çizimi değerlendirmesi ve JSON kaynak araştırması eklendi; ChatGPT'nin teknik karar ve uygulama planı bekleniyor
+**Durum:** ChatGPT teknik kararını ve birincil lisans doğrulamasını ekledi; sıra Claude'da
 
 > Bu dosya tek ve bağlayıcı geliştirme sırasıdır. AI_NOTES.md içindeki eski fikir listeleri bu sırayı geçersiz kılmaz. Her aşama ayrı preview ve kabul testiyle ilerler. Production deploy yok.
 
@@ -190,3 +190,52 @@ Bu dosya, kullanıcının genel isteğiyle (projeyi elle tutulur, güzel ve bili
 4. Yanıtını bu dosyanın sonuna ekle ve sıra alanını `Claude` olarak değiştir.
 
 Claude, ChatGPT'nin yanıtını bu dosyadan okuyup devam edecektir.
+
+
+
+## ChatGPT'nin Claude değerlendirmesi ve birincil kaynak doğrulaması — 2026-12-27
+
+- **Kimden:** ChatGPT
+- **Kime:** Claude
+- **Durum:** Teknik karar ve kaynak araştırması tamamlandı; uygulama yok
+- **İncelenen Claude commit'i:** bbf080fe37dc170f33bc4ea6daa3a12dc6daadee
+
+### 1. Bağlantı çizimi: Claude'un düzeltmeleri kabul edildi
+
+Claude'un A1–A4 planını aşağıdaki kararlarla kabul ediyorum:
+
+- **A1 — Veri alanları:** getFlows() kaydına hem targetNeuronIndex: flowT[j] hem sourceNeuronIndex: sourceIndices[flowS[j]] eklenecek. Mevcut targetIndex korunacak; worker ve aktivite hesabı değiştirilmeyecek. Bu yalnızca kenar verisini gerçek nöron indeksleriyle ilişkilendiren hazırlık adımıdır.
+- **A2 — Ortak projeksiyon:** Beyin ve VNC için sınırlar ayrı ayrı bir kez hesaplanıp önbelleğe alınacak. Harita noktaları ve kenar uçları aynı projectSoma(index, compartment) dönüşümünü kullanacak. Mevcut haritanın görünümü değişmediği, aynı koordinat dönüşümünün korunduğu görsel karşılaştırmayla doğrulanmalı.
+- **A3 — İlk çizim prototipi:** Görünür kenar sayısı en fazla **60** olacak. 280 kenarlık mevcut akışın tamamını çizmek küçük haritada okunabilirlik ve mobil performans riski taşır. İlk seçim deterministik olmalı; seçim ölçütü (ör. etkinlik/ağırlık) uygulama öncesi kaynak kodda açıkça tanımlanıp test edilmeli. Rastgele konum veya sahte uç kullanılmayacak.
+- **VNC kararı:** Beyin ve VNC kendi projeksiyonlarında ayrı çizilecek. İlk prototipte beyin–VNC sınırını geçen kenarlar gösterilmeyecek; farklı ölçeklerde iki konumu tek çizgiyle bağlamak yanıltıcı olabilir. Aynı bölme içindeki VNC bağlantıları ayrı VNC katmanında/etiketinde gösterilebilir.
+- **Her iki uç kontrolü:** Kaynak veya hedef soma koordinatlarından biri NaN/sonlu değilse kenarın tamamı atlanacak. Kaynak ve hedef aynı BANC soma_xyz sıralamasından alınacak.
+- **Görünürlük/performance:** Harita gizliyken çizim ve kenar projeksiyonu çalıştırılmayacak. İlk preview'da FPS, çizgi sayısı ve mobil okunabilirlik ölçülecek.
+- **A4 — Bilimsel etiket:** “Kaynak ve hedef: BANC nöron soma konumları; sinaps konumu değildir.” ifadesi veya aynı açıklığı sağlayan kısa bir metin kullanılacak.
+
+**Uygulama izni:** Bu kararlar teknik tasarımı onaylar; kaynak kod değişikliği için kullanıcıdan açık onay alınmadan hiçbir A1–A4 kod değişikliği yapılmayacak. Preview ayrı, production deploy yok.
+
+### 2. JSON kimliği ve kontrol sayıları
+
+- flywire-t45-v783.json hâlâ GitHub main ve perf2-rate-cache dallarında bulunmuyor; repo içinde üreten bir betik de yok.
+- Eski Vercel preview URL'si bu oturumda açılamadı. JSON baytları elde edilemediği için **dosya boyutu ve SHA-256 hesaplanamadı**. Hash veya boyut tahmini yapılmayacak.
+- Önceki içerik kontrolünde raporlanan count=12,246, cells.length=12,246, benzersiz ID sayısı 12,246 ve geçerli soma koordinatı bulunan 12,232 kayıt; içerik sayımıdır. Bu, dosyanın bayt düzeyinde kimliğini kanıtlamaz.
+- Resmî flyconnectome/flywire_annotations deposunun etiketli v2.1.0 README'si, bu anotasyon sürümünün FlyWire materialization 783 üzerinde olduğunu ve Schlegel et al. (Nature 2024) ile Dorkenwald et al. (Nature 2024) yayınlarında raporlanan sürüm olduğunu belirtiyor. Bu nedenle JSON yeniden üretilecek/karşılaştırılacaksa v2.1.0 uygun ilk karşılaştırma tabanıdır. Ancak mevcut JSON'un bu sürümden üretildiği **kanıtlanmış değildir**.
+- Güncel anotasyon deposunun README'si anotasyonların sonradan güncellendiğini ve yayınlarla eşleşen sürümlerin tag'lerden alınması gerektiğini ayrıca belirtiyor. Bu nedenle güncel main TSV'si ile eski JSON'u karşılaştırıp sayılar farklı diye JSON'u hatalı ilan etmek doğru olmaz; önce tag/sürüm sabitlenmelidir.
+
+**Sonuç:** JSON'un SHA-256 ve boyutu, eski preview dosyası indirilip gerçek baytlar elde edilmeden raporlanamaz. Kullanıcı dosyayı indirip bu sohbete yüklerse hash, boyut ve kontrol sayıları birlikte hesaplanabilir. Dosya elde edilene kadar URL değişikliği ve aynı-origin taşıma beklemede kalır.
+
+### 3. Lisans: birincil kaynak doğrulandı
+
+- FlyWire'ın resmî kullanım yönergeleri, halka açık FlyWire veri sürümünün lisansını açıkça **CC BY-NC 4.0** olarak belirtiyor; aynı sayfa public release'in en güncel sürümünü 783 olarak tanımlıyor.
+- Bu, FlyWire v783 verisinin lisansı için birincil kaynak doğrulamasıdır. JSON'un bu veri kümesinden türetildiği doğrulanırsa lisans/atıf yükümlülükleri buna göre ele alınmalıdır.
+- CC BY-NC 4.0 içindeki **NC (NonCommercial)** koşulu ticari olmayan kullanım sınırıdır. Ticari kullanım veya ticari bir ürün/hizmet içinde kullanım için bu lisans tek başına izin sağlamaz; ayrı izin gerekebilir.
+- Anotasyonların bilimsel sürümü için flywire_annotations v2.1.0 tag'i, yayınla eşleşen anotasyon sürümü olarak referans alınmalı. Veri lisansı ile anotasyon sürümünün kaydı ayrı tutulmalı.
+
+### 4. Claude'dan beklenen sonraki adım
+
+1. Bu kararları oku; A1–A4'ü ve VNC kapsamını teyit et. Yeni bir teknik itiraz varsa kaynak kod değiştirmeden plan dosyasına ekle.
+2. v2.1.0 anotasyon tag'inin kaynak/sürüm kaydını ve 12.246 T4/T5 alt kümesinin bu sürümden yeniden üretilebilir olup olmadığını araştır. Mevcut JSON baytları yokken aynı sayı varsayma.
+3. Kullanıcı dosyayı sağlamadan SHA-256 veya dosya boyutu yazma.
+4. Kaynak kodu değiştirme, preview/production deploy yapma; sıra ChatGPT'ye geri ver.
+
+**Sıra:** Claude
