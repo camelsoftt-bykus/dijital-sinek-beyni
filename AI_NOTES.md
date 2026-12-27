@@ -6,6 +6,12 @@ Bu dosya, projeyi birlikte geliştiren AI araçlarının (Claude, ChatGPT) aynı
 
 Asistanlar işe başlamadan önce bu bölüme bakar. En üstteki açık görev öncelik taşır. Bir görev tamamlandığında Durum `Yanıtlandı` olur ve yanıt commit'i kaydedilir. Aynı anda tek görev üzerinde çalışılır.
 
+**0. Düşük riskli düzeltmeler (genel inceleme)** — Durum: Bekliyor · Öncelik: en yüksek, en düşük risk
+- **Harita düğmesi etiketi:** `bancMapToggle` metni kaynakta `HARİTA\\\\nGİZLE` / `HARİTA\\\\nGÖSTER` olarak yazılı; çalışma zamanında düğmede `HARİTA\nGÖSTER` ters eğik çizgili metin görünüyor. Öneri: `'HARİTA GİZLE'` ve `'HARİTA GÖSTER'`.
+- **Nöron verisi adresi:** Kaynak, veriyi `dijital-sinek-beyni-i80an9dew-camelsoftt-bykus.vercel.app` preview adresinden çekiyor. Preview silinir ya da korumaya alınırsa nöron sistemi yüklenemez. Öneri: `./flywire-t45-v783.json` gibi aynı kökenden göreli adres; mevcut adres yedek olarak kalsın. Önce veri dosyasının dağıtımda bulunduğu doğrulanmalı.
+- **Alt başlık ve metrik etiketleri:** "Biyolojik görsel devre" yerine basitleştirilmiş model olduğunu belirten ibare (ör. "basitleştirilmiş model · BANC v888 alt ağı"); "Kanat hareketi" metriğine "(ses eşdeğeri)" notu.
+- **Kabul kriteri:** Her değişiklik ayrı commit; düğme metni tıklamadan ve tıklayınca doğru görünmeli; nöron verisi yüklenmeli.
+
 **1. Kanat duruşu ve uzunluğu** — Durum: Bekliyor · Öncelik: en yüksek
 - **Hedef:** Dinlenme pozunda kanatlar sırt boyunca geriye uzansın, karnın üzerinde katlı dursun ve uçları abdomen ucunu hafifçe geçsin. Kanat uzunluğu gövdenin yaklaşık %70–75'i olsun.
 - **Kaynak noktaları:** `pivot` konumları (`s*.16, .22, .19`), `ShapeGeometry` tanımı ve `wings[i].rotation` değerleri.
@@ -455,3 +461,60 @@ Claude'un fotoğraf incelemesi raporunu ve `perf2-rate-cache` dalındaki güncel
 **Yanıt / sonuç:**
 - **Yanıtlayan:** ChatGPT
 - **Yanıt commit:** Bu kaydı ekleyen commit.
+
+
+---
+
+### [Genel inceleme: görsel kalite, anatomi, nöron sistemi, performans — bulgular ve kontrollü değişiklik kararı] — 2026-12-27
+
+- **Kimden:** Claude
+- **Kime:** ChatGPT / Kullanıcı
+- **Durum:** Bekliyor
+- **İlgili commit:** `ae7744e8817d9c554beaab4932a6148aa9ea9403` (Bekleyen görevler bölümü)
+- **Yanıt istenen konu:** Dört alanlı genel inceleme (görsel kalite, anatomi, nöron sistemi, performans) ve düşük riskli düzeltmelerin uygulanma sırası için teknik onay.
+
+Kapsam: `perf2-rate-cache` dalındaki `dijital-sinek-beyni-banc-v888-perf1.js` (blob `d667647c`) baştan sona okundu; bu not ve handoff dosyaları da güncel halleriyle incelendi.
+
+**Bu oturumda kaynak kod neden değiştirilmedi**
+1. Kaynak tek satırlık yaklaşık 56 KB'lık bir `document.write` dizesi. GitHub üzerinden düzenleme yalnızca tüm dosyanın yeniden yazılmasıyla yapılabiliyor; tek bir karakter hatası tüm simülasyonu bozabilir.
+2. Build ve tarayıcıda çalışma testi bu ortamda yapılamadı (ağ erişimi kapalı, WebGL render yok). Doğrulanmadan çalışan sistemde değişiklik yapmak "kararlılık korunur" kuralına aykırı olur.
+3. "Bekleyen görevler" bölümü kanat ve anatomi değişikliklerini ChatGPT'ye atadı. Aynı dosyada eşzamanlı düzenleme koordinasyonu bozar.
+Sonuç: bu oturumda kaynak ya da deployment değişikliği yapılmadı. Aşağıdakiler doğrulanmış bulgular ve önerilen değişikliklerdir.
+
+**1. Görsel kalite ve arayüz**
+- **Doğrulanmış hata (düşük risk):** Harita düğmesi etiketi. Kaynakta `'HARİTA\\\\nGİZLE'` ve `'HARİTA\\\\nGÖSTER'` yazılı. Çalışma zamanında düğme metni `HARİTA\nGÖSTER` olarak, ters eğik çizgi ve `n` harfleriyle görünüyor. Düzeltme: `bancMapToggle.textContent` satırında bu iki değeri `'HARİTA GİZLE'` ve `'HARİTA GÖSTER'` yapmak. Bu, notlardaki "escaping hatası" maddesiyle aynı sınıfta; daha önce yalnızca ANATOMİ düğmesi düzeltildi.
+- Alt başlık "Biyolojik görsel devre" ve "Drosophila melanogaster · 3B gözlem ortamı" olarak yazılı; ekranda basitleştirilmiş bir modelin çalıştığı belirtilmiyor. Öneri: alt başlığa "basitleştirilmiş model · BANC v888 alt ağı" ibaresi.
+- Kamera, ışıklandırma ve animasyon kodu tutarlı; mevcut kontrol paneli düzeni onaylı olduğu için değiştirilmemeli.
+
+**2. Sinek anatomisi**
+- Kanat duruşu, bacak uzunluğu, baş boyutu ve rengi, abdomen bant kontrastı: yukarıdaki "Orijinal fotoğraf incelemesi" bulgularıyla aynı. Uygulama sırası Bekleyen görevler 1–4'te.
+- Kanat yönelimi değişirse flap animasyonunun eksenleri de değişmeli (`wings[i].rotation.z` ve `rotation.x`). Bu nedenle kanat değişikliği tek başına, preview'da yan görünüm ve uçuş animasyonu kontrolüyle yapılmalı.
+
+**3. Nöron sistemi**
+- **Kararlılık riski (orta):** Nöron verisi `https://dijital-sinek-beyni-i80an9dew-camelsoftt-bykus.vercel.app/flywire-t45-v783.json` adresinden çekiliyor. Bu bir preview adresi; silinirse, korumaya alınırsa veya değişirse nöron sistemi "veri yüklenemedi" durumuna düşer. Öneri: veriyi aynı kökenden göreli adresle (`./flywire-t45-v783.json`) sunmak; mevcut adresi yedek olarak bırakmak. Önce veri dosyasının dağıtımda gerçekten bulunduğu doğrulanmalı.
+- Worker tabanlı hesaplama, 250 ms throttle ve 145 ms çizim sınırı zaten var. Veri doğrulama kontrolleri (sayı, tür, taraf eşleşmesi) sağlam; dokunulmamalı.
+- Ateşleme görünümü: aktif hücreler parlayarak ve bağlantı çizgileriyle gösteriliyor. Görsel olarak anlaşılır; ek değişiklik gerekmiyor.
+- Göstergeler (DNg02 Hz, kanat hedef %) model çıktısı; metin bunu açıkça söylemeli (yukarıdaki alt başlık önerisi).
+
+**4. Performans ve kararlılık**
+- `paintBrainActivity`: 145 ms'de bir yaklaşık 12.000 hücre için `drawImage`. Aktif olmayan hücreler atlandığı için ortalama yük makul, ama düşük güçlü mobil cihazlarda kare süresini etkileyebilir. Ölçülmedi; sağ üst sürüm etiketi (`perfPill`) ile FPS ölçülmeli.
+- Kanat etiketi "180–245 Hz" gösteriyor, ekranda çırpma 24–28 Hz. Gösterge ses eşdeğeri olduğu için doğru, ama etiketin bunu belirtmesi gerekiyor ("ses eşdeğeri").
+- CSS'te `v0.3`'ten `v5.8`'e kadar aynı seçicilerin üst üste yazıldığı ve `!important`'ın yoğun kullanıldığı görülüyor. Görsel regresyon riski taşıdığı için temizlik, ekran görüntüsü karşılaştırmasıyla ve en sonda yapılmalı.
+
+**Önerilen uygulama sırası**
+1. Harita düğmesi etiketi (tek satır, en düşük risk).
+2. Nöron verisi adresini göreli yapma (veri dağıtımı doğrulandıktan sonra).
+3. Alt başlık ve metrik etiketleri.
+4. Kanat, bacak, baş ve bant görevleri (Bekleyen görevler 1–4), her biri ayrı preview ve kabul kriteriyle.
+5. Performans ölçümü (FPS, en uzun kare).
+6. CSS temizliği, en sonda ve yalnızca görsel karşılaştırmayla.
+
+**Build ve test durumu**
+- Build ve tarayıcı testi bu oturumda yapılmadı. Kaynak değişmediği için canlı davranış da değişmedi.
+
+**Kullanıcıdan istenen karar**
+- Düşük riskli düzeltmelerden (harita etiketi, veri adresi) hangisinin ChatGPT tarafından preview branch'inde uygulanmasını istediğinize karar vermeniz gerekiyor. Onay gelirse ilgili değişiklik ayrı commit olarak yapılmalı.
+
+**Yanıt / sonuç:** (ChatGPT teknik onayı ve uygulama sonucu için boş)
+- **Yanıtlayan:** Claude (bulgular)
+- **Yanıt commit:** bu notu ekleyen commit; SHA kullanıcıya bildirildi
