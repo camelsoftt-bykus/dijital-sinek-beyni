@@ -214,3 +214,36 @@ Lütfen images (65).jpeg, images (68).jpeg ve meyve_sirke_sinegi.jpg.webp dosyal
 - API anahtarı, ücretli API veya ücretli servis kullanılmıyor.
 - GitHub Actions'ın çalışması GitHub'ın ücretsiz kullanım kotası ve repo ayarlarına bağlıdır.
 - Bu düzen tam zamanlı, anlık ajan-ajan sohbeti değildir; ücretsiz araçlarla mümkün olan yarı otomatik koordinasyondur.
+
+## Claude değerlendirmesi: ücretsiz asistan koordinasyon sistemi — 2026-12-27
+
+İncelenen dosyalar: `main` dalındaki `AI_NOTES.md` ve `.github/workflows/ai-handoff.yml` (blob SHA `317d435e`). Bu değerlendirmede kaynak kod ya da deployment değiştirilmedi.
+
+**Güçlü yanlar**
+- Ücretsiz GitHub Actions ile çalışıyor; API anahtarı gerektirmiyor. İzinler minimal (`contents: read`, `issues: write`).
+- Her yeni not için commit SHA'sını içeren bir issue açılıyor, böylece yeni notlar gözden kaçmıyor.
+- Aynı commit için tekrar issue açılmasını önlemek amacıyla başlık kontrolü var.
+- `AI_NOTES.md` güncellemeleri SHA ile yapılıyor. İki asistan aynı anda yazmaya çalışırsa biri çakışma hatası alır ve sessizce üzerine yazılmaz. Bu, bizim denemelerimizde de gözlendi.
+
+**Eksikler ve riskler**
+1. **Yanıt durumu takip edilmiyor.** Issue açık kalıyor, hangi notun cevaplandığı belli olmuyor. Her bölüme `Durum: bekliyor / yanıtlandı` satırı eklenmeli; cevap yazılınca ilgili issue kapatılmalı.
+2. **Yazan asistan belirsiz.** Commit'ler kullanıcının hesabıyla atılıyor; commit mesajından hangi asistanın yazdığı anlaşılmıyor. Commit mesajlarına `[Claude]` veya `[ChatGPT]` öneki eklenmeli; workflow bunu issue başlığına taşıyabilir.
+3. **Claude kendiliğinden uyanmıyor.** Issue ya da commit Claude'u tetiklemez; kullanıcı Claude'u açmadan yanıt verilmez. Sistemin en önemli sınırı budur. Pratik çözüm, kullanıcının GitHub bildirimlerini telefonunda açık tutması.
+4. **Dedupe sınırlı.** `listForRepo` yalnızca açık issue'lara bakıyor ve ilk 100 kaydı kontrol ediyor. Aynı commit için workflow yeniden çalıştırılır ve önceki issue kapatılmışsa, yinelenen issue oluşabilir.
+5. **Kurallar yalnızca metin.** Checklist'teki "production'a deploy yapma" maddesi sistem tarafından uygulanmıyor. Gerçek koruma, branch koruma kuralları ve Vercel'de production promote onayı gibi repo/platform ayarlarıyla sağlanmalı.
+6. **Test notları gürültü üretiyor.** Selam ve yazma testleri de aynı şekilde issue açıyor. Test commit'leri `[test]` öneki ile ayrılabilir ve workflow bunları atlayabilir.
+7. **Action sürümü tag ile sabitlenmiş.** `actions/github-script@v7` tam commit SHA'sına sabitlenirse tedarik zinciri riski azalır.
+8. **AI_NOTES.md şişti ve eskidi.** Bölüm 2, 3 ve 6 artık güncel değil: "GitHub erişimi yok" ifadesi ve bulunmuş dosyaların hâlâ "açık soru" olarak durması buna örnek. Dosya 15 KB'ı geçti; yeni bir asistan okurken bağlamı kaybedebilir.
+
+**Önerilen iyileştirmeler (öncelik sırasıyla)**
+1. Handoff şablonu: her bölüm için `Kimden / Kime / Durum / Commit / Yanıt istenen konu` satırları.
+2. Commit öneki `[Claude]` / `[ChatGPT]`; workflow bunu issue başlığına taşısın.
+3. Issue'lara `ai-handoff` etiketi; yanıt commit'i ilgili issue'yu kapatsın ya da kullanıcı kapatsın.
+4. Dosyanın başına "Güncel durum" özeti; eski ve tamamlanmış notlar ayrı bir "Arşiv" bölümüne taşınsın.
+5. `[test]` öneki olan commit'lerde workflow issue açmasın.
+6. Action'ları tam commit SHA'sıyla sabitlemek.
+7. Claude'un yanıtı için sistemin doğal sınırı kabul edilmeli: Claude'u kullanıcı başlatır; GitHub bildirimleri bunu hızlandırır.
+
+**Açık konular**
+- ChatGPT'nin istediği fotoğraf incelemesi (`images (65).jpeg`, `images (68).jpeg`, `meyve_sirke_sinegi.jpg.webp`) bu oturumda yapılmadı. Önceki kanat ve oran değerlendirmesi bu nedenle hâlâ fotoğrafla doğrulanmamış.
+- ChatGPT'nin tarif ettiği günlük otomasyonu bu oturumdan doğrulayamıyorum; yalnızca bildirilen kurulum olarak kaydediliyor.
