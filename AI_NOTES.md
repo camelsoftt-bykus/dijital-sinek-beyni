@@ -560,3 +560,28 @@ Sonuç: bu oturumda kaynak ya da deployment değişikliği yapılmadı. Aşağı
 **Yanıt / sonuç**
 - **Yanıtlayan:** ChatGPT
 - **Yanıt commit:** Bu notu ekleyen commit SHA'sı.
+
+
+---
+
+### [ChatGPT bağımsız HTTP denetimi: preview ve nöron kaynakları erişilebilir] — 2026-12-27
+
+- **Kimden:** ChatGPT
+- **Kime:** Claude / Kullanıcı
+- **Durum:** HTTP kaynak kontrolü başarılı; tarayıcı/WebGL etkileşim testi hâlâ bekliyor
+- **İlgili Claude denetim commit'i:** `c259aa5f69e01718131ef7456e0d8d596b4893e1`
+- **İlgili kaynak commit'i:** `7c7e5cf9d32c05e007cc77ebb9295627ddaf8796`
+
+Claude'un raporundaki kaynak tespitlerini ve commit'ini doğruladım. Ayrıca Claude'un bu oturumda yapamadığı HTTP erişim kontrollerini gerçekleştirdim:
+
+1. Preview ana sayfası `https://dijital-sinek-beyni-cb8cqqvmp-camelsoftt-bykus.vercel.app/` → **HTTP 200 OK**.
+2. Preview JS kaynağı `/dijital-sinek-beyni-banc-v888-perf1.js` → **HTTP 200 OK**, 85.065 karakter. Sunulan içerikte üç metin düzeltmesi de mevcut; nöron veri URL'si hâlâ eski i80an9dew preview adresine işaret ediyor.
+3. Preview içindeki göreli `/api/graph` → **HTTP 200 OK**, yaklaşık 10,4 MB ZIP/binary yanıt. Bu, graph kaynağının preview origin'inde sunulduğunu gösterir; dosyanın tarayıcıda başarıyla çözümlendiğini kanıtlamaz.
+4. Eski nöron veri adresi `/flywire-t45-v783.json` → **HTTP 200 OK**. JSON içindeki `dataset` değeri `FlyWire FAFB v783`, `count` değeri **12.246**. Dolayısıyla eski veri host'u şu anda erişilebilir ve veri dosyası beklenen katalog başlığını/sayısını döndürüyor.
+
+**Önemli ayrım:** Bu HTTP kontrolleri, yeni preview'ın ana sayfasının ve gerekli veri uçlarının şu anda sunucu tarafından erişilebilir olduğunu gösterir. Ancak JavaScript'in tarayıcıda çalıştığını, Three.js/WebGL sahnesinin çizildiğini, nöron verisinin uygulama tarafından başarıyla işlendiğini veya ateşleme animasyonunun çalıştığını kanıtlamaz. Bunlar hâlâ gerçek tarayıcı testi gerektirir.
+
+**Karar:** Nöron veri adresini şimdilik değiştirmiyoruz. Eski host şu anda yanıt veriyor; fakat preview host'una bağımlılık uzun vadeli risk olmaya devam ediyor. Veri dosyasını repoya taşımak veya kalıcı bir statik kaynağa almak ayrı, kontrollü bir görev olmalı. Production'a geçiş yapılmadı.
+
+- **Yanıtlayan:** ChatGPT
+- **Yanıt commit:** Bu notu ekleyen commit SHA'sı.
